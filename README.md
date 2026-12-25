@@ -1,0 +1,76 @@
+# App Grid
+
+A small, open-source Windows launcher for people who prefer a few familiar categories to a long list of apps. Open it from the taskbar, hover over a category, and launch an app from the panel above it.
+
+[Download the Windows x64 installer](https://github.com/ceLLro/AppGrid/raw/refs/heads/main/downloads/AppGrid-Setup-x64.exe) · [MIT license](LICENSE) · [Report an issue](https://github.com/ceLLro/AppGrid/issues)
+
+## Get started
+
+1. Run **AppGrid-Setup-x64.exe** on Windows 10 version 2004 or later, or Windows 11, with .NET Framework 4.8 or later. This is a per-user install. The installer is unsigned.
+2. Open **App Grid** in Start. Right-click it and choose **Pin to taskbar** if you want quick access.
+3. Give the first scan a moment. Select **Options** to tune the launcher or organize your apps.
+
+![App Grid options showing menu behavior, keyboard shortcut, discovery and memory settings](docs/options.png)
+
+## Make it yours
+
+| To do this | Where to go |
+| --- | --- |
+| Change hover speed, close delay, size or app counts | **Options → General** |
+| Set Ctrl+Space or another combination | **General → Set shortcut**. Press the keys and select **Save**. |
+| Create a category | **Options → Categories → New category**. Set its name, color and optional keywords. |
+| Add one or several apps | Click **+** above an open category, then **Add app**. You can also drop files onto the app list. |
+| Change an app's name or category | **Options → Apps**. Search, select the app and edit its details. |
+| Reorder an app or category | Select it and use the up and down arrows. |
+| Put an app back | Choose **Hidden apps** or **Available apps** from the filter and add it to the grid. |
+| Check for installations now | **Options → General → Scan now**, then **Save changes**. |
+
+Select **Save changes** or press **Ctrl+S** to keep your layout. Cancel discards layout edits. Shortcut changes take effect immediately and last until sign-out or **Turn off**. App Grid adds no automatic sign-in task.
+
+**Backspace** or mouse Back collapses the panel. **Esc** dismisses the launcher. **Ctrl+1** through **Ctrl+8** open the first eight categories. Page Up and Page Down cycle through all of them. Use the arrow keys to navigate.
+
+## Discovery and privacy
+
+App Grid reads Start menu shortcuts, desktop shortcuts, game links and packaged Windows apps. It checks in the background when opened, with a short cooldown between scans. Unlisted portable programs can be added by choosing an EXE, LNK or URL file. Automatic sorting uses category keywords in grid order, then built-in rules and a Programs fallback. Manual placements survive rescans.
+
+The eight starting categories can be renamed, recolored and reordered. Removing a custom category returns its apps to Programs. Hiding an app only changes the launcher. App Grid does not uninstall programs or rearrange the Windows Start menu.
+
+The shortcut helper uses Windows hotkey registration. It releases the combination during detected games, full-screen apps and some Windows busy states. Game detection uses local Games entries, common processes and window classes. Some windowed games may be missed. The shortcut is optional.
+
+**Keep App Grid ready** retains the launcher and icon cache in memory between opens. Turn it off to exit after the menu closes, or use **Quit App Grid** to exit both the launcher and shortcut helper.
+
+The layout is stored locally in `%LOCALAPPDATA%\App Grid\Popup\Layout.xml` with a backup. Existing Start Menu Groups layouts use their previous Popup directory and keep the original shortcuts. Previously ungrouped apps are listed under **Available apps** on that first import. Uninstalling leaves the layout in place. Avoid sharing these files in public bug reports because they contain personal paths.
+
+## Build from source
+
+Use a Windows x64 machine with .NET Framework 4.8, Windows PowerShell 5.1 or PowerShell 7, and Git. The build uses the framework C# compiler and WPF assemblies. There are no NuGet dependencies.
+
+```powershell
+git clone https://github.com/ceLLro/AppGrid.git
+Set-Location AppGrid
+.\Build.ps1 -Test
+& '.\App Grid.exe'
+```
+
+Keep `App Grid.exe` and `Grid Shortcut.exe` together. Exit the running build through **Options → Quit App Grid** before rebuilding. To open the editor directly, run `& '.\App Grid.exe' --options`.
+
+### Build the installer
+
+Install [Inno Setup 7](https://jrsoftware.org/inno-setup/downloads) and run the following command.
+
+```powershell
+.\Build.ps1 -Test -Setup
+```
+
+For a custom compiler location, pass `-Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'`. The installer is produced in `dist\AppGrid-Setup-x64.exe`. To verify its payload in an isolated folder, run `.\tests\SetupCheck.ps1 -Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'`. The test build suppresses shortcuts, registration and launching.
+
+### Project structure
+
+- `src/App.cs`, `LaunchSignal.cs` and `Art.cs` manage the reusable process, activation and icon cache.
+- `Launcher.cs` and `Categories.cs` render the grid and flyouts.
+- `Options.cs` and `Organizer.cs` implement the editor.
+- `Catalog.cs` and `Discovery.cs` handle persistence, migration and classification.
+- `GridShortcut.cs` implements the optional shortcut helper.
+- `tests/` contains local checks. `installer/AppGrid.iss` defines the per-user installer.
+
+Contributions are welcome. Run the tests and use sample data for screenshots or reports. The source and project icon are available under the [MIT license](LICENSE).

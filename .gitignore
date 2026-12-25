@@ -1,0 +1,16 @@
+/work/
+/dist/
+/bin/
+/obj/
+.vs/
+*.exe
+!/downloads/AppGrid-Setup-x64.exe
+*.dll
+*.pdb
+*.lnk
+*.url
+*.zip
+*.user
+Layout.xml*
+Thumbs.db
+desktop.ini
