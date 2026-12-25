@@ -88,13 +88,14 @@ static class Art
             return image;
         }
 
-        if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
         {
             try
             {
                 var icon = new BitmapImage();
                 icon.BeginInit();
                 icon.CacheOption = BitmapCacheOption.OnLoad;
+                icon.DecodePixelWidth = 64;
                 icon.UriSource = new Uri(file);
                 icon.EndInit();
                 icon.Freeze();

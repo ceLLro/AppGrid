@@ -97,6 +97,8 @@ static class Discovery
         new[]
         {
             "Dev Tools",
+            "dev home",
+            "odbc data sources",
             "visual studio",
             "vs code",
             "vscode",
@@ -164,6 +166,15 @@ static class Discovery
         new[]
         {
             "PC Tools",
+            "administrative tools",
+            "desktop overlay host",
+            "dfrgui",
+            "iscsi initiator",
+            "print management",
+            "recoverydrive",
+            "vmcreate",
+            "app recovery",
+            "batteryhub",
             "task manager",
             "nvidia",
             "radeon",
@@ -198,6 +209,14 @@ static class Discovery
         new[]
         {
             "Utilities",
+            "livecaptions",
+            "live captions",
+            "on-screen keyboard",
+            "voiceaccess",
+            "voice access",
+            "magnify",
+            "narrator",
+            "click to do",
             "7-zip",
             "winrar",
             "peazip",
@@ -310,7 +329,7 @@ static class Discovery
             return "Launchers";
         if (title.StartsWith("vr ") || title.Contains("steamvr") || title.Contains(" vr") || title.Contains("virtual reality"))
             return "VR & Mods";
-        if (IsGameLink(path))
+        if (Steam.IsLaunchUri(path) || IsGameLink(path))
             return "Games";
         foreach (var r in Rules)
             if (r.Skip(1).Any(t => title.Contains(t)))
@@ -344,14 +363,17 @@ static class Discovery
                     continue;
                 if (path.EndsWith(".url", StringComparison.OrdinalIgnoreCase) && !IsGameLink(path))
                     continue;
-                if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                // Loose desktop executables need a deliberate opt-in from Available apps.
+                bool loose = path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                if (loose && (recurse || Regex.IsMatch(title, @"(?i)setup|install|bootstrap|update|[-_ ]v?\d+\.\d+")))
                     continue;
                 yield return new Item
                 {
                     Name = title,
                     Original = title,
                     File = path,
-                    Source = recurse ? "Start" : "Desktop"
+                    State = loose ? "Available" : "Grid",
+                    Source = loose ? "Portable" : recurse ? "Start" : "Desktop"
                 };
             }
         }
@@ -435,6 +457,35 @@ static class Discovery
         var packages = includePackages ? Packages() : null;
         if (packages != null)
             items.AddRange(packages);
+        var games = Steam.Read();
+        var gamesByUri = games.ToDictionary(g => g.File, Ignore);
+        foreach (var a in c.Apps.Where(a => a.IsSteam))
+        {
+            Item found;
+            if (gamesByUri.TryGetValue(a.File, out found))
+            {
+                if (a.Missing || a.Manifest != found.Manifest || a.GameIcon != found.GameIcon)
+                {
+                    a.Missing = false;
+                    a.Manifest = found.Manifest;
+                    a.GameIcon = found.GameIcon;
+                    count++;
+                }
+            }
+            else if (!a.Missing && !string.IsNullOrEmpty(a.Manifest) &&
+                     Directory.Exists(Path.GetDirectoryName(a.Manifest)) && !File.Exists(a.Manifest))
+            {
+                a.Missing = true;
+                count++;
+            }
+        }
+        items.AddRange(games);
+        // Improve suggestions without disrupting an existing grid or a manual override.
+        foreach (var a in c.Apps.Where(a => !a.Manual && a.State == "Available"))
+        {
+            var suggested = Suggest(c, a.Original, a.File);
+            if (a.Group != suggested) { a.Group = suggested; count++; }
+        }
         return count + Merge(c, items, packages != null && packages.Count > 0);
     }
 
@@ -444,6 +495,8 @@ static class Discovery
         var byPath = new HashSet<string>(c.Apps.Select(a => a.File), Ignore);
         var byName = new Dictionary<string, Item>(Ignore);
         var aliases = new HashSet<string>(c.Aliases, Ignore);
+        var steam = new HashSet<string>(c.Apps.Where(a => a.Exists || a.IsSteam)
+            .Select(a => Steam.ShortcutUri(a.File)).Where(s => s != null), Ignore);
         foreach (var item in c.Apps)
             byName[Key(item.Original)] = item;
         int changes = 0;
@@ -466,6 +519,8 @@ static class Discovery
         {
             if (!byPath.Add(a.File))
                 continue;
+            var uri = Steam.ShortcutUri(a.File);
+            if (uri != null && !steam.Add(uri)) continue;
             string k = Key(a.Original);
             Item previous;
             if (k.Length == 0 || aliases.Contains(k))
@@ -492,7 +547,7 @@ static class Discovery
 
             a.Group = Suggest(c, a.Name, a.File);
             bool initial = a.Package ? !c.PackagesInitialized : !c.Initialized;
-            if (initial && personal)
+            if (initial && personal && !a.IsSteam)
                 a.State = "Available";
             byName[k] = a;
             c.Apps.Add(a);

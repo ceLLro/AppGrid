@@ -4,6 +4,13 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 
 [Download the Windows x64 installer](https://github.com/ceLLro/AppGrid/raw/refs/heads/main/downloads/AppGrid-Setup-x64.exe) · [MIT license](LICENSE) · [Report an issue](https://github.com/ceLLro/AppGrid/issues)
 
+## New in 1.1
+
+- **Type to search.** Find apps by their display name, original name, initials or category. Try `vsc` for Visual Studio Code. Use the arrow keys to select a result and Enter to open it. Esc clears the search first.
+- **Keep favorites in reach.** Right-click a shortcut to add or remove it from the favorites strip. Use the star in a search result or press Ctrl+D on the selected result. These changes save immediately.
+- **Discover installed Steam games.** App Grid reads local Steam libraries, including secondary drives, and matches existing links by game ID. Games launch through Steam. No Steam account connection is required.
+- **Repair missing links.** Filter the Apps list by Missing apps and select Locate app. The replacement keeps your custom title, category and favorite setting.
+
 ## Get started
 
 1. Run **AppGrid-Setup-x64.exe** on Windows 10 version 2004 or later, or Windows 11, with .NET Framework 4.8 or later. This is a per-user install. The installer is unsigned.
@@ -22,16 +29,19 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 | Add one or several apps | Click **+** above an open category, then **Add app**. You can also drop files onto the app list. |
 | Change an app's name or category | **Options → Apps**. Search, select the app and edit its details. |
 | Reorder an app or category | Select it and use the up and down arrows. |
+| Alphabetize one category | Select it in **Categories** and choose **Sort apps A–Z**. |
+| Edit a category's apps directly | Right-click the category in the launcher. |
+| Keep a favorite | Use the star in **Apps** and choose **Save changes**. |
 | Put an app back | Choose **Hidden apps** or **Available apps** from the filter and add it to the grid. |
 | Check for installations now | **Options → General → Scan now**, then **Save changes**. |
 
 Select **Save changes** or press **Ctrl+S** to keep your layout. Cancel discards layout edits. Shortcut changes take effect immediately and last until sign-out or **Turn off**. App Grid adds no automatic sign-in task.
 
-**Backspace** or mouse Back collapses the panel. **Esc** dismisses the launcher. **Ctrl+1** through **Ctrl+8** open the first eight categories. Page Up and Page Down cycle through all of them. Use the arrow keys to navigate.
+**Ctrl+F** focuses search and **Ctrl+,** opens Options. **Backspace** or mouse Back collapses a category panel. **Esc** dismisses the launcher when the query is empty. **Ctrl+1** through **Ctrl+8** open the first eight categories. Page Up and Page Down cycle through all of them. Use the arrow keys to navigate.
 
 ## Discovery and privacy
 
-App Grid reads Start menu shortcuts, desktop shortcuts, game links and packaged Windows apps. It checks in the background when opened, with a short cooldown between scans. Unlisted portable programs can be added by choosing an EXE, LNK or URL file. Automatic sorting uses category keywords in grid order, then built-in rules and a Programs fallback. Manual placements survive rescans.
+App Grid reads Start menu shortcuts, desktop shortcuts, local Steam manifests, game links and packaged Windows apps. It checks in the background when opened, with a short cooldown between scans. Packaged apps are checked at most once per minute during automatic discovery. **Scan now** checks every source immediately. Standalone desktop programs appear under **Available apps** for review. Unlisted portable programs can be added by choosing an EXE, LNK or URL file. Automatic sorting uses category keywords in grid order, then built-in rules and a Programs fallback. Manual placements survive rescans.
 
 The eight starting categories can be renamed, recolored and reordered. Removing a custom category returns its apps to Programs. Hiding an app only changes the launcher. App Grid does not uninstall programs or rearrange the Windows Start menu.
 
@@ -67,9 +77,9 @@ For a custom compiler location, pass `-Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'
 ### Project structure
 
 - `src/App.cs`, `LaunchSignal.cs` and `Art.cs` manage the reusable process, activation and icon cache.
-- `Launcher.cs` and `Categories.cs` render the grid and flyouts.
+- `Launcher.cs`, `QuickAccess.cs` and `Categories.cs` render the grid, search results, favorites and flyouts.
 - `Options.cs` and `Organizer.cs` implement the editor.
-- `Catalog.cs` and `Discovery.cs` handle persistence, migration and classification.
+- `Catalog.cs`, `Discovery.cs` and `Steam.cs` handle persistence, migration, local library scanning and classification.
 - `GridShortcut.cs` implements the optional shortcut helper.
 - `tests/` contains local checks. `installer/AppGrid.iss` defines the per-user installer.
 

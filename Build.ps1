@@ -10,11 +10,11 @@ function Build-LauncherBinary([string]$file,[string]$entry,[string[]]$sources,[s
 Push-Location $PSScriptRoot
 try {
     [void][IO.Directory]::CreateDirectory("$PSScriptRoot\work")
-    $sources=@('src\LaunchSignal.cs','src\App.cs','src\Art.cs','src\Catalog.cs','src\Discovery.cs','src\Icons.cs','src\Launcher.cs','src\Categories.cs','src\Options.cs','src\Organizer.cs')
+    $sources=@('src\LaunchSignal.cs','src\App.cs','src\Art.cs','src\Catalog.cs','src\Discovery.cs','src\Steam.cs','src\QuickAccess.cs','src\Icons.cs','src\Launcher.cs','src\Categories.cs','src\Options.cs','src\Organizer.cs')
     Build-LauncherBinary 'App Grid.exe' 'Popup' $sources
     Build-LauncherBinary 'Grid Shortcut.exe' 'GridKey' @('src\LaunchSignal.cs','src\GridShortcut.cs')
     if($Test){
-        $testSources=$sources+@('src\GridShortcut.cs','tests\AppChecks.cs')
+        $testSources=$sources+@('src\GridShortcut.cs','tests\AppChecks.cs','tests\QualityChecks.cs')
         Build-LauncherBinary 'work\Checks.exe' 'Checks' $testSources 'exe'
         & "$PSScriptRoot\work\Checks.exe"
         if($LASTEXITCODE -ne 0){throw 'App Grid checks failed'}

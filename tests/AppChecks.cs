@@ -106,6 +106,7 @@ class Checks
             editor.Exercise();
             var menu = new Menu(copy, -1);
             menu.Exercise();
+            QualityChecks.Run(copy.Copy(), dir);
             copy.DeleteCategory(copy.Groups[0]);
             Require(copy.Apps.Last().Group == "Programs" && copy.Groups.Count == 8, "safe removal");
             var seeded = Catalog.Seed();

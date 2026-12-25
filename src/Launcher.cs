@@ -20,7 +20,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("App Grid")]
 [assembly: AssemblyDescription("A customizable Windows application launcher")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 partial class Menu : Window
 {
     Catalog book;
@@ -46,9 +46,18 @@ partial class Menu : Window
         if (closed)
             return;
         int previous = shown;
+        string query = Overview && search != null ? search.Text : "";
+        int position = highlight;
         ReadApps();
         Display(current);
-        if (previous >= 0 && Overview && previous < Names.Length)
+        if (query.Length > 0 && Overview)
+        {
+            search.Text = query;
+            search.CaretIndex = query.Length;
+            search.Focus();
+            SelectMatch(position, true);
+        }
+        else if (previous >= 0 && Overview && previous < Names.Length)
             OpenCategory(previous);
     }
 
@@ -182,7 +191,7 @@ partial class Menu : Window
         {
             if (!app.Exists)
                 throw new FileNotFoundException("The shortcut no longer exists.");
-            var info = app.Package ? new ProcessStartInfo("explorer.exe", "\"" + app.File + "\"") : new ProcessStartInfo(app.File)
+            var info = app.IsSteam ? new ProcessStartInfo(app.File) : app.Package ? new ProcessStartInfo("explorer.exe", "\"" + app.File + "\"") : new ProcessStartInfo(app.File)
             {
                 WorkingDirectory = Path.GetDirectoryName(app.File)
             };
@@ -214,7 +223,7 @@ partial class Menu : Window
         caption.MaxHeight = 32;
         caption.TextTrimming = TextTrimming.CharacterEllipsis;
         box.Children.Add(caption);
-        return Clicker(app.Name, box, 103, 84, () => RunApp(app));
+        return WithFavorite(Clicker(app.Name, box, 103, 84, () => RunApp(app)), app);
     }
 
     Button GroupTile(int idx)
@@ -277,6 +286,9 @@ partial class Menu : Window
             var settings = OptionsButton();
             DockPanel.SetDock(settings, Dock.Right);
             head.Children.Add(settings);
+            var find = SearchBox();
+            DockPanel.SetDock(find, Dock.Right);
+            head.Children.Add(find);
         }
 
         if (k >= 0)
@@ -336,6 +348,11 @@ partial class Menu : Window
 
     public void Display(int k)
     {
+        browser = null;
+        search = null;
+        found.Clear();
+        resultRows.Clear();
+        matches = null;
         CollapseCategory();
         categories.Clear();
         current = k;
@@ -370,7 +387,9 @@ partial class Menu : Window
             Margin = new Thickness(0, 0, 0, k < 0 ? 17 : 10),
             Focusable = false
         };
-        body.Children.Add(sc);
+        double extra = 0;
+        if (k < 0) extra = BrowseArea(body, sc);
+        else body.Children.Add(sc);
         if (k >= 0)
             body.Children.Add(Tabs(k));
         var grad = new LinearGradientBrush
@@ -384,7 +403,7 @@ partial class Menu : Window
         panel.Background = grad;
         panel.Child = body;
         Title = k < 0 ? "App Grid" : Names[k] + "  •  App groups";
-        double h = 2 + 57 + sc.Height + sc.Margin.Bottom + (k < 0 ? 0 : 60);
+        double h = 2 + 57 + sc.Height + sc.Margin.Bottom + extra + (k < 0 ? 0 : 60);
         panel.Width = 448;
         panel.Height = h;
         SizePanel();
@@ -435,6 +454,7 @@ partial class Menu : Window
         pad.Children.Add(surfaces);
         Content = pad;
         MonitorPanels();
+        AttachSearch();
         ReadApps();
         Display(k);
         SourceInitialized += delegate
@@ -445,6 +465,7 @@ partial class Menu : Window
         {
             Position();
             Activate();
+            if (Overview && search != null) search.Focus();
             started = true;
         };
         Closing += delegate

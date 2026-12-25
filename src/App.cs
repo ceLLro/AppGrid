@@ -82,6 +82,7 @@ sealed class Host
     Menu menu;
     Options editor;
     DateTime scanned = DateTime.MinValue;
+    DateTime packageScan = DateTime.MinValue;
     bool scanning;
     public void Run(string command, EventWaitHandle[] signals, string[] commands)
     {
@@ -144,6 +145,17 @@ sealed class Host
         var next = new Menu(book, group);
         menu = next;
         next.Edit = ShowOptions;
+        next.FavoriteChanged = item =>
+        {
+            item.Favorite = !item.Favorite;
+            try { book.Save(); return true; }
+            catch (Exception error)
+            {
+                item.Favorite = !item.Favorite;
+                MessageBox.Show(error.Message, "Could not save favorite");
+                return false;
+            }
+        };
         next.Closed += delegate
         {
             if (menu == next)
@@ -169,13 +181,14 @@ sealed class Host
             return;
         scanning = true;
         var model = book.Copy();
+        bool packages = !book.PackagesInitialized || (DateTime.UtcNow - packageScan).TotalSeconds >= 60;
         var worker = new Thread(delegate ()
         {
             bool changed = false;
             string error = null;
             try
             {
-                if (Discovery.Scan(model) > 0)
+                if (Discovery.Scan(model, packages) > 0)
                     changed = model.Save(true);
             }
             catch (Exception e)
@@ -187,7 +200,8 @@ sealed class Host
             {
                 scanning = false;
                 scanned = DateTime.UtcNow;
-                if (changed)
+                if (packages && error == null) packageScan = scanned;
+                if (changed && model.Revision > book.Revision)
                 {
                     book = model;
                     if (menu != null)

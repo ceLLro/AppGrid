@@ -131,6 +131,7 @@ partial class Menu
             return;
         }
 
+        if (Searching) { search.Clear(); return; }
         if (shown >= 0)
         {
             int prev = shown;
@@ -151,7 +152,7 @@ partial class Menu
 
     void QueueOpen(int i, System.Drawing.Point where)
     {
-        if (!book.Hover || !Overview || i == shown || closed)
+        if (!book.Hover || !Overview || Searching || i == shown || closed)
             return;
         if (pending == i && Math.Abs(candidateAt.X - where.X) <= 5 && Math.Abs(candidateAt.Y - where.Y) <= 5)
             return;
@@ -166,6 +167,11 @@ partial class Menu
     Button AttachHover(int i, Button button)
     {
         button.ToolTip = null;
+        button.PreviewMouseRightButtonUp += delegate(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            Options(book.Groups[i].Id);
+        };
         button.MouseEnter += delegate
         {
             QueueOpen(i, Forms.Cursor.Position);
@@ -288,6 +294,19 @@ partial class Menu
 
     void Navigate(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            Options();
+            e.Handled = true;
+            return;
+        }
+        if (SearchInput(e))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (Overview && search != null && search.IsKeyboardFocused &&
+            (Searching || (e.Key == Key.Back && search.Text.Length > 0))) return;
         if (e.Key == Key.Escape)
         {
             Dismiss();
@@ -316,7 +335,8 @@ partial class Menu
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key >= Key.D1 && e.Key <= Key.D8)
             next = e.Key - Key.D1;
         if (e.Key == Key.PageDown || e.Key == Key.PageUp)
-            next = ((Overview ? shown : current) + (e.Key == Key.PageDown ? 1 : Names.Length - 1)) % Names.Length;
+            next = (Overview && shown < 0 && e.Key == Key.PageUp) ? Names.Length - 1 :
+                ((Overview ? shown : current) + (e.Key == Key.PageDown ? 1 : Names.Length - 1)) % Names.Length;
         if (next >= 0)
         {
             if (Overview)

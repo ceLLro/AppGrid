@@ -19,7 +19,10 @@ public class Item
 {
     public string Name, Original, File, Art, Group;
     public string State = "Grid", Source = "Original";
-    public bool Manual, Missing;
+    public bool Manual, Missing, Favorite;
+    public string GameIcon, Manifest;
+    public Item Copy() { return (Item)MemberwiseClone(); }
+    public bool IsSteam { get { return Source == "Steam" && Steam.IsLaunchUri(File); } }
     public bool Package
     {
         get
@@ -32,7 +35,7 @@ public class Item
     {
         get
         {
-            return Package ? !Missing : System.IO.File.Exists(File);
+            return Package || IsSteam ? !Missing : System.IO.File.Exists(File);
         }
     }
 
@@ -40,6 +43,7 @@ public class Item
     {
         get
         {
+            if (IsSteam) return GameIcon ?? "";
             return string.IsNullOrEmpty(Art) ? File : Path.Combine(Catalog.Dir, "Art", Art);
         }
     }
@@ -196,12 +200,12 @@ public class Catalog
 
     public Catalog Copy()
     {
-        using (var stream = new MemoryStream())
-        {
-            serializer.Serialize(stream, this);
-            stream.Position = 0;
-            return (Catalog)serializer.Deserialize(stream);
-        }
+        // The editor and scanner work on separate snapshots. Strings are immutable.
+        var model = (Catalog)MemberwiseClone();
+        model.Groups = Groups.Select(g => new Group { Id = g.Id, Name = g.Name, Color = g.Color, Keywords = g.Keywords }).ToList();
+        model.Apps = Apps.Select(a => a.Copy()).ToList();
+        model.Aliases = new List<string>(Aliases);
+        return model;
     }
 
     static Catalog Load(string file)
@@ -294,6 +298,15 @@ public class Catalog
                 gate.ReleaseMutex();
             }
         }
+    }
+
+    public void SortGroup(string group)
+    {
+        var positions = Enumerable.Range(0, Apps.Count)
+            .Where(i => Apps[i].State == "Grid" && Apps[i].Group == group).ToArray();
+        var sorted = positions.Select(i => Apps[i])
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        for (int i = 0; i < positions.Length; i++) Apps[positions[i]] = sorted[i];
     }
 
     public void MoveItem(Item app, int step)

@@ -334,6 +334,13 @@ partial class Options : Window
                 Close();
                 e.Handled = true;
             }
+            else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                if (tab != 1) Page(1);
+                findField.Focus();
+                findField.SelectAll();
+                e.Handled = true;
+            }
             else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 Save();
@@ -374,7 +381,7 @@ partial class Options : Window
         leftCard.Height = 420;
         var shortcut = Card(Column(Heading("\uE765", "Keyboard shortcut"), Pair(Blurb("Open App Grid", "Pauses in games and full-screen apps."), ActionButton("Set shortcut", 107, Shortcut), 47), Gap(Label("The shortcut lasts for this Windows session.", 12, Muted), 0, 5)), 16);
         shortcut.Height = 137;
-        var scan = Card(Column(Heading("\uE8B7", "App discovery"), Pair(Blurb("Automatically add new apps", "Check Start, desktop shortcuts and Store apps when the grid opens."), Switch(Model.Auto, "Auto-discovery", x => Model.Auto = x), 63), Gap(Line(ActionButton("Scan now", 115, Rescan, "\uE72C"), Gap(ActionButton("Available apps", 149, delegate
+        var scan = Card(Column(Heading("\uE8B7", "App discovery"), Pair(Blurb("Automatically add new apps", "Check Start, desktop, Store apps and installed Steam games."), Switch(Model.Auto, "Auto-discovery", x => Model.Auto = x), 63), Gap(Line(ActionButton("Scan now", 115, Rescan, "\uE72C"), Gap(ActionButton("Available apps", 149, delegate
         {
             filter = "@available";
             search = "";
@@ -459,14 +466,30 @@ partial class Options : Window
     public void MergeNew(Catalog updates)
     {
         var known = new HashSet<string>(Model.Apps.Select(a => a.File), StringComparer.OrdinalIgnoreCase);
-        var updated = updates.Apps.Where(a => a.Package).ToDictionary(a => a.File, StringComparer.OrdinalIgnoreCase);
-        foreach (var app in Model.Apps.Where(a => a.Package && updated.ContainsKey(a.File)))
-            app.Missing = updated[app.File].Missing;
-        foreach (var item in updates.Apps.Where(a => known.Add(a.File)))
+        foreach (var update in updates.Apps)
         {
-            if (!Model.Groups.Any(g => g.Id == item.Group))
-                item.Group = "Programs";
-            Model.Apps.Add(item);
+            var current = Model.Apps.FirstOrDefault(a => a.File.Equals(update.File, StringComparison.OrdinalIgnoreCase));
+            if (current == null && (update.Source == "Start" || update.Source == "Desktop"))
+                current = Model.Apps.FirstOrDefault(a => (a.Source == "Start" || a.Source == "Desktop")
+                    && !a.Exists && Discovery.Key(a.Original) == Discovery.Key(update.Original));
+            if (current != null)
+            {
+                if (update.Source == "Start" || update.Source == "Desktop")
+                {
+                    current.File = update.File;
+                    current.Source = update.Source;
+                }
+                current.Missing = update.Missing;
+                current.GameIcon = update.GameIcon;
+                current.Manifest = update.Manifest;
+                if (current.State == "Available" && !current.Manual && Model.Groups.Any(g => g.Id == update.Group))
+                    current.Group = update.Group;
+            }
+            else if (known.Add(update.File))
+            {
+                if (!Model.Groups.Any(g => g.Id == update.Group)) update.Group = "Programs";
+                Model.Apps.Add(update);
+            }
         }
 
         Model.Aliases = Model.Aliases.Union(updates.Aliases).ToList();
@@ -491,7 +514,8 @@ partial class Options : Window
             {
                 Discovery.Scan(copy);
                 int added = copy.Apps.Count - count;
-                message = added == 0 ? "Up to date. No new apps found." : added + " new apps found. Save to keep them.";
+                int missing = copy.Apps.Count(a => !a.Exists && a.State != "Hidden");
+                message = copy.Apps.Count + " checked   ·   " + added + " new   ·   " + missing + " missing" + (added > 0 ? "   ·   Save to keep changes" : "");
             }
             catch (Exception e)
             {

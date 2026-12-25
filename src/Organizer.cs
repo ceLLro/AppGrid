@@ -15,6 +15,8 @@ partial class Options
     StackPanel results;
     Grid details;
     TextBlock tally;
+    TextBox findField;
+    readonly Dictionary<Item, TextBlock> listNames = new Dictionary<Item, TextBlock>();
     string Destination
     {
         get
@@ -86,10 +88,17 @@ partial class Options
     void AppsPage()
     {
         var filters = Choices();
-        filters.InsertRange(0, new[] { new KeyValuePair<string, string>("", "All grid apps"), new KeyValuePair<string, string>("@available", "Available apps"), new KeyValuePair<string, string>("@hidden", "Hidden apps") });
+        filters.InsertRange(0, new[]
+        {
+            new KeyValuePair<string,string>("","All grid apps"),
+            new KeyValuePair<string,string>("@stars","Favorites"),
+            new KeyValuePair<string,string>("@available","Available apps"),
+            new KeyValuePair<string,string>("@hidden","Hidden apps"),
+            new KeyValuePair<string,string>("@missing","Missing apps")
+        });
         if (!filters.Any(f => f.Key == filter))
             filter = "";
-        var find = Field(search, 100);
+        var find = findField = Field(search, 100);
         find.Width = 243;
         find.ToolTip = "Search apps by name";
         AutomationProperties.SetName(find, "Search apps");
@@ -173,11 +182,24 @@ partial class Options
         Note("Added to " + Model.Find(id).Name + ". Save to keep your changes.");
     }
 
+    bool MatchesFilter(Item item)
+    {
+        switch (filter)
+        {
+            case "@available": return item.State == "Available";
+            case "@hidden": return item.State == "Hidden";
+            case "@missing": return item.State != "Hidden" && !item.Exists;
+            case "@stars": return item.State == "Grid" && item.Favorite;
+            default: return item.State == "Grid" && (filter == "" || filter == item.Group);
+        }
+    }
+
     void ShowApps()
     {
         results.Children.Clear();
-        var apps = Model.Apps.Where(a => filter == "@available" ? a.State == "Available" : filter == "@hidden" ? a.State == "Hidden" : a.State == "Grid" && (filter == "" || filter == a.Group)).Where(a => a.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 || a.Original.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-        if (filter == "" || filter.StartsWith("@"))
+        listNames.Clear();
+        var apps = AppSearch.Match(Model, Model.Apps.Where(a => MatchesFilter(a)), search);
+        if (string.IsNullOrWhiteSpace(search) && (filter == "" || filter.StartsWith("@")))
             apps = apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         tally.Text = apps.Count + (apps.Count == 1 ? " app" : " apps") + "    ·    Drop apps or shortcuts here";
         if (selection == null || !apps.Contains(selection))
@@ -189,14 +211,19 @@ partial class Options
             var group = Model.Find(item.Group);
             var b = ActionButton(item.Name, 430, delegate
             {
+                if (selection == item) return;
+                foreach (Button button in results.Children)
+                    button.Background = button.Tag == item ? Ink(Accent) : Brushes.Transparent;
                 selection = item;
-                ShowApps();
+                EditApp(item);
             });
+            b.Tag = item;
             b.Height = 44;
             b.Background = item == selection ? Ink(Accent) : Brushes.Transparent;
             if (item == selection)
                 selected = b;
             var name = Label(item.Name, 13, White, true);
+            listNames[item] = name;
             name.Width = 221;
             var tag = Label(item.Exists ? group.Name : "Missing shortcut", 12, item.Exists ? group.Color : "#FFABA7");
             tag.Width = 140;
@@ -233,6 +260,7 @@ partial class Options
         {
             item.Name = name.Text;
             title.Text = name.Text;
+            if (listNames.ContainsKey(item)) listNames[item].Text = name.Text;
         };
         name.LostKeyboardFocus += delegate
         {
@@ -271,6 +299,14 @@ partial class Options
             });
             buttons.Children.Add(up);
             buttons.Children.Add(Gap(down, 7));
+            var pin = Square(item.Favorite ? "\uE735" : "\uE734", item.Favorite ? "Remove favorite" : "Add to favorites", delegate
+            {
+                item.Favorite = !item.Favorite;
+                ShowApps();
+                Note(item.Favorite ? "Added to favorites. Save to keep the change." : "Favorite removed. Save to keep the change.");
+            });
+            if (item.Favorite) pin.Background = Ink(Accent);
+            buttons.Children.Add(Gap(pin, 7));
             buttons.Children.Add(Gap(ActionButton("Hide app", 113, delegate
             {
                 item.State = "Hidden";
@@ -284,16 +320,52 @@ partial class Options
             {
                 item.State = "Grid";
                 item.Manual = true;
-                chosen = filter = item.Group;
-                search = "";
-                Page(1);
+                chosen = item.Group;
+                ShowApps();
+                Note("Added to " + Model.Find(item.Group).Name + ". Save to keep the change.");
             }, "\uE710", true));
+        if (!item.Exists)
+        {
+            buttons.Children.Clear();
+            buttons.Children.Add(ActionButton("Locate app", 130, () => Relink(item), "\uE8B7"));
+            buttons.Children.Add(Gap(ActionButton("Hide", 88, delegate
+            {
+                item.State = "Hidden"; item.Manual = true; ShowApps();
+            }), 10));
+        }
         var path = Label(item.File, 11.5, Muted);
         path.Width = 302;
         path.ToolTip = item.File;
-        var help = Label(item.State == "Grid" ? "Use the arrows to change the order in this category. Hiding an app keeps its shortcut on your PC." : "Choose a category, then add this app to your grid.", 12, Muted);
+        var help = Label(item.State == "Grid" ? "Use the star for quick access. Arrows change the order within this category." : "Choose a category, then add this app to your grid.", 12, Muted);
+        if (!item.Exists) help.Text = "Choose a replacement file to keep the name, category and favorite setting.";
         help.TextWrapping = TextWrapping.Wrap;
         details.Children.Add(Column(intro, Gap(Label("Display name", 12, Muted), 0, 17, 0, 5), name, Gap(Label("Category", 12, Muted), 0, 12, 0, 5), picker, Gap(buttons, 0, 17), Gap(help, 0, 12), Gap(path, 0, 13)));
+    }
+
+    void Relink(Item item)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Locate " + item.Name,
+            DereferenceLinks = false,
+            Filter = "Apps and shortcuts|*.exe;*.lnk;*.url"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        if (Model.Apps.Any(a => a != item && a.File.Equals(dialog.FileName, StringComparison.OrdinalIgnoreCase)))
+        {
+            Note("That file is already in your library.");
+            return;
+        }
+        item.File = dialog.FileName;
+        item.Art = item.Manifest = item.GameIcon = null;
+        item.Source = "Added";
+        item.Manual = true;
+        item.Missing = false;
+        item.State = "Grid";
+        filter = item.Group;
+        search = "";
+        Page(1);
+        Note("Link repaired. Save to keep the change.");
     }
 
     void GroupsPage()
@@ -402,7 +474,13 @@ partial class Options
             }), 8));
         }
 
-        var editor = Column(Pair(title, move), Gap(Label("Category name", 12, Muted), 0, 12, 0, 6), input, Gap(Label("Accent color", 12, Muted), 0, 16, 0, 4), colors, Gap(Label("Auto-sort keywords", 12, Muted), 0, 16, 0, 6), keywords, Gap(rule, 0, 8), Gap(actions, 0, 20));
+        var sort = ActionButton("Sort apps A–Z", 137, delegate
+        {
+            Model.SortGroup(current.Id);
+            Note(current.Name + " sorted. Cancel to discard changes.");
+        });
+        sort.HorizontalAlignment = HorizontalAlignment.Left;
+        var editor = Column(Pair(title, move), Gap(Label("Category name", 12, Muted), 0, 12, 0, 6), input, Gap(Label("Accent color", 12, Muted), 0, 16, 0, 4), colors, Gap(Label("Auto-sort keywords", 12, Muted), 0, 16, 0, 6), keywords, Gap(rule, 0, 8), Gap(actions, 0, 14), Gap(sort, 0, 9));
         var card = Card(editor, 20);
         card.Width = 424;
         card.Height = 420;
