@@ -63,7 +63,7 @@ partial class Menu
         departure.Interval = TimeSpan.FromMilliseconds(50);
         departure.Tick += delegate
         {
-            if (closed || launching || configure || !IsVisible || !Overview || !book.Dismiss)
+            if (gesture != null || closed || launching || configure || !IsVisible || !Overview || !book.Dismiss)
                 return;
             var screen = Forms.Cursor.Position;
             TrackPointer(surfaces.PointFromScreen(new Point(screen.X, screen.Y)), age.ElapsedMilliseconds);
@@ -123,6 +123,7 @@ partial class Menu
 
     void GoBack()
     {
+        if (gesture != null) { EndDrag(false); return; }
         if (closed)
             return;
         if (!Overview)
@@ -152,7 +153,7 @@ partial class Menu
 
     void QueueOpen(int i, System.Drawing.Point where)
     {
-        if (!book.Hover || !Overview || Searching || i == shown || closed)
+        if (gesture != null || !book.Hover || !Overview || Searching || i == shown || closed)
             return;
         if (pending == i && Math.Abs(candidateAt.X - where.X) <= 5 && Math.Abs(candidateAt.Y - where.Y) <= 5)
             return;
@@ -167,10 +168,11 @@ partial class Menu
     Button AttachHover(int i, Button button)
     {
         button.ToolTip = null;
+        Draggable(button, null, i);
         button.PreviewMouseRightButtonUp += delegate(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            Options(book.Groups[i].Id);
+            if (gesture == null) Options(book.Groups[i].Id);
         };
         button.MouseEnter += delegate
         {
@@ -195,6 +197,7 @@ partial class Menu
         if (shown >= 0 && shown < categories.Count)
             categories[shown].Background = Brushes.Transparent;
         shown = -1;
+        flyScroll = null;
         shortcuts.Clear();
         fly.Child = null;
         fly.Visibility = Visibility.Collapsed;
@@ -259,8 +262,10 @@ partial class Menu
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
+        flyScroll = sc;
         if (shortcuts.Count == 0)
         {
+            flyScroll = null;
             var add = Clicker("Add apps", Text("Add your first app", 14, Tint(ColorsA[k]), true), 396, 76, () => Options(book.Groups[k].Id));
             add.Margin = new Thickness(0, 0, 0, 18);
             contents.Children.Add(add);
@@ -294,6 +299,18 @@ partial class Menu
 
     void Navigate(object sender, KeyEventArgs e)
     {
+        if (gesture != null)
+        {
+            if (e.Key == Key.Escape) EndDrag(false);
+            e.Handled = true;
+            return;
+        }
+        if (undoDrop != null && !Searching && e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            ApplyDrop(undoDrop, true);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
         {
             Options();

@@ -4,7 +4,18 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 
 [Download the Windows x64 installer](https://github.com/ceLLro/AppGrid/raw/refs/heads/main/downloads/AppGrid-Setup-x64.exe) · [MIT license](LICENSE) · [Report an issue](https://github.com/ceLLro/AppGrid/issues)
 
-## New in 1.1
+## New in 1.2
+
+Organize the launcher directly with the left mouse button.
+
+- **Move an app.** Hover over a category, then drag an app from the panel above the grid onto a different category. You can also drag from favorites or search results. The category grid appears as soon as you start dragging a result.
+- **Rearrange categories.** Drag a category onto the position you want. The other tiles shift to make room. A highlight and insertion line show the destination.
+- **Reorder apps.** Drag a shortcut onto another shortcut in the same open panel. Hold near the top or bottom edge to scroll longer lists.
+- **Cancel or undo.** Press Esc or release outside a target to cancel. A successful drop saves immediately. Click the undo arrow beside Options or press Ctrl+Z to reverse the last move while the menu stays open.
+
+Moves update the App Grid layout only. Original files and Windows shortcuts stay where they are.
+
+## More features
 
 - **Type to search.** Find apps by their display name, original name, initials or category. Try `vsc` for Visual Studio Code. Use the arrow keys to select a result and Enter to open it. Esc clears the search first.
 - **Keep favorites in reach.** Right-click a shortcut to add or remove it from the favorites strip. Use the star in a search result or press Ctrl+D on the selected result. These changes save immediately.
@@ -28,7 +39,7 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 | Create a category | **Options → Categories → New category**. Set its name, color and optional keywords. |
 | Add one or several apps | Click **+** above an open category, then **Add app**. You can also drop files onto the app list. |
 | Change an app's name or category | **Options → Apps**. Search, select the app and edit its details. |
-| Reorder an app or category | Select it and use the up and down arrows. |
+| Reorder an app or category | Drag it to a new position, or use the up and down arrows in Options. |
 | Alphabetize one category | Select it in **Categories** and choose **Sort apps A–Z**. |
 | Edit a category's apps directly | Right-click the category in the launcher. |
 | Keep a favorite | Use the star in **Apps** and choose **Save changes**. |
@@ -78,6 +89,7 @@ For a custom compiler location, pass `-Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'
 
 - `src/App.cs`, `LaunchSignal.cs` and `Art.cs` manage the reusable process, activation and icon cache.
 - `Launcher.cs`, `QuickAccess.cs` and `Categories.cs` render the grid, search results, favorites and flyouts.
+- `GridDrag.cs` and `GridMove.cs` handle dragging, placement and undo.
 - `Options.cs` and `Organizer.cs` implement the editor.
 - `Catalog.cs`, `Discovery.cs` and `Steam.cs` handle persistence, migration, local library scanning and classification.
 - `GridShortcut.cs` implements the optional shortcut helper.

@@ -88,7 +88,7 @@ partial class Menu
         };
         return new Border
         {
-            Width = 176, Height = 31, Margin = new Thickness(0, 0, 10, 0),
+            Width = undoDrop == null ? 176 : 142, Height = 31, Margin = new Thickness(0, 0, 10, 0),
             Background = Tint("#4712141F"), CornerRadius = new CornerRadius(8),
             BorderBrush = Tint("#24FFFFFF"), BorderThickness = new Thickness(1), Child = shell
         };
@@ -158,11 +158,13 @@ partial class Menu
 
     Button WithFavorite(Button button, Item app)
     {
-        button.ToolTip = app.Name + Environment.NewLine + (app.Favorite ? "Right-click to unpin" : "Right-click to favorite");
+        Draggable(button, app);
+        button.ToolTip = app.Name + Environment.NewLine + "Drag to move  ·  " +
+            (app.Favorite ? "Right-click to unpin" : "Right-click to favorite");
         button.PreviewMouseRightButtonUp += delegate(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
-            ToggleFavorite(app);
+            if (gesture == null) ToggleFavorite(app);
         };
         return button;
     }
@@ -272,7 +274,7 @@ partial class Menu
     {
         PreviewTextInput += delegate(object sender, TextCompositionEventArgs e)
         {
-            if (!Overview || search == null || search.IsKeyboardFocused ||
+            if (gesture != null || !Overview || search == null || search.IsKeyboardFocused ||
                 string.IsNullOrWhiteSpace(e.Text) || e.Text.Any(char.IsControl) ||
                 (Keyboard.Modifiers & (ModifierKeys.Alt | ModifierKeys.Control)) != 0) return;
             search.Focus();

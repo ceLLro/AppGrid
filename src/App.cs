@@ -145,6 +145,12 @@ sealed class Host
         var next = new Menu(book, group);
         menu = next;
         next.Edit = ShowOptions;
+        next.CommitDrop = move =>
+        {
+            var result = move.Commit(book);
+            if (result != null) book = result.Model;
+            return result;
+        };
         next.FavoriteChanged = item =>
         {
             item.Favorite = !item.Favorite;

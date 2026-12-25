@@ -20,12 +20,13 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("App Grid")]
 [assembly: AssemblyDescription("A customizable Windows application launcher")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 partial class Menu : Window
 {
     Catalog book;
     public void Rebind(Catalog updated)
     {
+        if (gesture != null) { deferredScan = updated; return; }
         book = updated;
         RefreshGrid();
     }
@@ -286,6 +287,12 @@ partial class Menu : Window
             var settings = OptionsButton();
             DockPanel.SetDock(settings, Dock.Right);
             head.Children.Add(settings);
+            if (undoDrop != null)
+            {
+                var undo = UndoButton();
+                DockPanel.SetDock(undo, Dock.Right);
+                head.Children.Add(undo);
+            }
             var find = SearchBox();
             DockPanel.SetDock(find, Dock.Right);
             head.Children.Add(find);
@@ -333,6 +340,7 @@ partial class Menu : Window
             var go = Clicker(Names[i] + " (Ctrl+" + (i + 1) + ")", content, 44, 43, () => Display(next));
             if (k == i)
                 go.Background = Tint("#14FFFFFF");
+            tabTargets.Add(go);
             bar.Children.Add(go);
         }
 
@@ -354,6 +362,7 @@ partial class Menu : Window
         resultRows.Clear();
         matches = null;
         CollapseCategory();
+        tabTargets.Clear();
         categories.Clear();
         current = k;
         tiles.Clear();
@@ -387,6 +396,7 @@ partial class Menu : Window
             Margin = new Thickness(0, 0, 0, k < 0 ? 17 : 10),
             Focusable = false
         };
+        mainScroll = sc;
         double extra = 0;
         if (k < 0) extra = BrowseArea(body, sc);
         else body.Children.Add(sc);
@@ -455,6 +465,7 @@ partial class Menu : Window
         Content = pad;
         MonitorPanels();
         AttachSearch();
+        AttachDragging();
         ReadApps();
         Display(k);
         SourceInitialized += delegate

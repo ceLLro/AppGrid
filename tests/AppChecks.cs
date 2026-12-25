@@ -118,6 +118,7 @@ class Checks
             Require(Gaming.IsGame("generic", @"C:\Games\title.exe", ""), "recognize game folder");
             Require(!Gaming.IsGame("notepad", @"C:\Windows\notepad.exe", ""), "allow ordinary app");
             Console.WriteLine("Passed game classifier checks.");
+            DragChecks.Run(dir);
             return 0;
         }
         catch (Exception e)
