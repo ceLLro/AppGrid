@@ -20,6 +20,8 @@ public class Item
     public string Name, Original, File, Art, Group;
     public string State = "Grid", Source = "Original";
     public bool Manual, Missing, Favorite;
+    [System.ComponentModel.DefaultValue(-1)]
+    public int FavoriteOrder = -1;
     public string GameIcon, Manifest;
     public Item Copy() { return (Item)MemberwiseClone(); }
     public bool IsSteam { get { return Source == "Steam" && Steam.IsLaunchUri(File); } }
@@ -49,7 +51,7 @@ public class Item
     }
 }
 
-public class Catalog
+public partial class Catalog
 {
     public static readonly string[] Defaults =
     {
@@ -218,6 +220,7 @@ public class Catalog
             c.OpenDelay = Math.Max(0, Math.Min(1200, c.OpenDelay));
             c.CloseDelay = Math.Max(0, Math.Min(2000, c.CloseDelay));
             c.Scale = Math.Max(75, Math.Min(140, c.Scale));
+            c.NormalizeFavoriteOrder();
             return c;
         }
     }

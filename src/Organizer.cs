@@ -15,7 +15,7 @@ partial class Options
     StackPanel results;
     Grid details;
     TextBlock tally;
-    TextBox findField;
+    TextBox findField, displayName;
     readonly Dictionary<Item, TextBlock> listNames = new Dictionary<Item, TextBlock>();
     string Destination
     {
@@ -113,7 +113,19 @@ partial class Options
         });
         var add = ActionButton("Add app", 112, AddApps, "\uE710", true);
         add.ToolTip = "Add one or more .exe, .lnk or .url files";
-        var line = Line(Gap(Glyph("\uE721", 17), 0, 0, 9), find, Gap(pick, 10), Gap(ActionButton("Scan", 88, Rescan, "\uE72C"), 10));
+        Button action;
+        if (filter == "@stars")
+        {
+            action = ActionButton(Model.FavoritesAZ ? "A–Z on" : "A–Z off", 88, delegate
+            {
+                GridMove.ToggleAZ().Apply(Model);
+                Page(1);
+                Note(Model.FavoritesAZ ? "Favorites sorted by name." : "Manual order restored.");
+            }, null, Model.FavoritesAZ);
+            action.ToolTip = "Toggle alphabetical favorites";
+        }
+        else action = ActionButton("Scan", 88, Rescan, "\uE72C");
+        var line = Line(Gap(Glyph("\uE721", 17), 0, 0, 9), find, Gap(pick, 10), Gap(action, 10));
         var toolbar = Pair(line, add, 36);
         results = Column();
         details = new Grid
@@ -198,8 +210,9 @@ partial class Options
     {
         results.Children.Clear();
         listNames.Clear();
-        var apps = AppSearch.Match(Model, Model.Apps.Where(a => MatchesFilter(a)), search);
-        if (string.IsNullOrWhiteSpace(search) && (filter == "" || filter.StartsWith("@")))
+        var source = filter == "@stars" ? Model.Favorites() : Model.Apps;
+        var apps = AppSearch.Match(Model, source.Where(a => MatchesFilter(a)), search);
+        if (string.IsNullOrWhiteSpace(search) && filter != "@stars" && (filter == "" || filter.StartsWith("@")))
             apps = apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         tally.Text = apps.Count + (apps.Count == 1 ? " app" : " apps") + "    ·    Drop apps or shortcuts here";
         if (selection == null || !apps.Contains(selection))
@@ -238,8 +251,27 @@ partial class Options
         EditApp(selection);
     }
 
+    void ShiftItem(Item item, int step)
+    {
+        if (filter == "@stars")
+        {
+            var pins = Model.Favorites().Where(a => a.State == "Grid").ToList();
+            int target = pins.IndexOf(item) + step;
+            if (target < 0 || target >= pins.Count) return;
+            GridMove.Pin(item, pins[target], step > 0).Apply(Model);
+        }
+        else
+        {
+            Model.MoveItem(item, step);
+            filter = item.Group;
+        }
+        search = "";
+        Page(1);
+    }
+
     void EditApp(Item item)
     {
+        displayName = null;
         details.Children.Clear();
         if (item == null)
         {
@@ -254,7 +286,7 @@ partial class Options
         title.Width = 254;
         var source = Label(item.Source + "  ·  " + (item.Manual ? "Custom placement" : item.State == "Available" ? "Suggested category" : "In your library"), 12, Muted);
         var intro = Line(Art.Picture(item.Icon, 34), Gap(Column(title, Gap(source, 0, 2)), 12));
-        var name = Field(item.Name, 90);
+        var name = displayName = Field(item.Name, 90);
         AutomationProperties.SetName(name, "App display name");
         name.TextChanged += delegate
         {
@@ -283,25 +315,15 @@ partial class Options
         var buttons = Line();
         if (item.State == "Grid")
         {
-            var up = Square("\uE74A", "Earlier in category", delegate
-            {
-                Model.MoveItem(item, -1);
-                filter = item.Group;
-                search = "";
-                Page(1);
-            });
-            var down = Square("\uE74B", "Later in category", delegate
-            {
-                Model.MoveItem(item, 1);
-                filter = item.Group;
-                search = "";
-                Page(1);
-            });
+            string where = filter == "@stars" ? "favorites" : "category";
+            var up = Square("\uE74A", "Earlier in " + where, () => ShiftItem(item, -1));
+            var down = Square("\uE74B", "Later in " + where, () => ShiftItem(item, 1));
             buttons.Children.Add(up);
             buttons.Children.Add(Gap(down, 7));
             var pin = Square(item.Favorite ? "\uE735" : "\uE734", item.Favorite ? "Remove favorite" : "Add to favorites", delegate
             {
-                item.Favorite = !item.Favorite;
+                var change = item.Favorite ? GridMove.Unpin(item) : GridMove.Pin(item);
+                change.Apply(Model);
                 ShowApps();
                 Note(item.Favorite ? "Added to favorites. Save to keep the change." : "Favorite removed. Save to keep the change.");
             });
@@ -337,6 +359,7 @@ partial class Options
         path.Width = 302;
         path.ToolTip = item.File;
         var help = Label(item.State == "Grid" ? "Use the star for quick access. Arrows change the order within this category." : "Choose a category, then add this app to your grid.", 12, Muted);
+        if (filter == "@stars") help.Text = "Use the arrows for manual order, or A–Z to sort favorites by name. The star removes a favorite.";
         if (!item.Exists) help.Text = "Choose a replacement file to keep the name, category and favorite setting.";
         help.TextWrapping = TextWrapping.Wrap;
         details.Children.Add(Column(intro, Gap(Label("Display name", 12, Muted), 0, 17, 0, 5), name, Gap(Label("Category", 12, Muted), 0, 12, 0, 5), picker, Gap(buttons, 0, 17), Gap(help, 0, 12), Gap(path, 0, 13)));

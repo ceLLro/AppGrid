@@ -63,7 +63,7 @@ partial class Menu
         departure.Interval = TimeSpan.FromMilliseconds(50);
         departure.Tick += delegate
         {
-            if (gesture != null || closed || launching || configure || !IsVisible || !Overview || !book.Dismiss)
+            if (gesture != null || appMenu != null || closed || launching || configure || !IsVisible || !Overview || !book.Dismiss)
                 return;
             var screen = Forms.Cursor.Position;
             TrackPointer(surfaces.PointFromScreen(new Point(screen.X, screen.Y)), age.ElapsedMilliseconds);
@@ -123,6 +123,7 @@ partial class Menu
 
     void GoBack()
     {
+        if (appMenu != null) { appMenu.IsOpen = false; return; }
         if (gesture != null) { EndDrag(false); return; }
         if (closed)
             return;
@@ -153,7 +154,7 @@ partial class Menu
 
     void QueueOpen(int i, System.Drawing.Point where)
     {
-        if (gesture != null || !book.Hover || !Overview || Searching || i == shown || closed)
+        if (gesture != null || appMenu != null || !book.Hover || !Overview || Searching || i == shown || closed)
             return;
         if (pending == i && Math.Abs(candidateAt.X - where.X) <= 5 && Math.Abs(candidateAt.Y - where.Y) <= 5)
             return;
@@ -299,9 +300,16 @@ partial class Menu
 
     void Navigate(object sender, KeyEventArgs e)
     {
+        if (appMenu != null) return;
         if (gesture != null)
         {
             if (e.Key == Key.Escape) EndDrag(false);
+            e.Handled = true;
+            return;
+        }
+        if ((e.Key == Key.Apps || ((e.Key == Key.F10 || e.SystemKey == Key.F10) && Keyboard.Modifiers == ModifierKeys.Shift)) &&
+            OpenFocusedAppMenu())
+        {
             e.Handled = true;
             return;
         }

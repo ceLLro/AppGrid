@@ -20,20 +20,20 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("App Grid")]
 [assembly: AssemblyDescription("A customizable Windows application launcher")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 partial class Menu : Window
 {
     Catalog book;
     public void Rebind(Catalog updated)
     {
-        if (gesture != null) { deferredScan = updated; return; }
+        if (gesture != null || appMenu != null) { deferredScan = updated; return; }
         book = updated;
         RefreshGrid();
     }
 
     string[] Names, ColorsA;
     List<Item>[] Contents;
-    public Action<string> Edit;
+    public Action<string, string> Edit;
     void ReadApps()
     {
         Names = book.Groups.Select(g => g.Name).ToArray();
@@ -73,14 +73,14 @@ partial class Menu : Window
         return Art.Picture("", size);
     }
 
-    void Options(string group = null)
+    void Options(string group = null, string file = null)
     {
         if (closed || configure)
             return;
         configure = true;
         CancelOpen();
         if (Edit != null)
-            Edit(group);
+            Edit(group, file);
         Dismiss();
     }
 
@@ -183,7 +183,7 @@ partial class Menu : Window
         return b;
     }
 
-    void RunApp(Item app)
+    void RunApp(Item app, bool elevated = false)
     {
         if (launching)
             return;
@@ -197,12 +197,15 @@ partial class Menu : Window
                 WorkingDirectory = Path.GetDirectoryName(app.File)
             };
             info.UseShellExecute = true;
+            if (elevated) info.Verb = "runas";
             Process.Start(info);
             Close();
         }
         catch (Exception e)
         {
-            MessageBox.Show(this, e.Message, "Could not open " + app.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+            var error = e as System.ComponentModel.Win32Exception;
+            if (!elevated || error == null || error.NativeErrorCode != 1223)
+                MessageBox.Show(this, e.Message, "Could not open " + app.Name, MessageBoxButton.OK, MessageBoxImage.Information);
             launching = false;
         }
     }
@@ -224,7 +227,7 @@ partial class Menu : Window
         caption.MaxHeight = 32;
         caption.TextTrimming = TextTrimming.CharacterEllipsis;
         box.Children.Add(caption);
-        return WithFavorite(Clicker(app.Name, box, 103, 84, () => RunApp(app)), app);
+        return AppButton(Clicker(app.Name, box, 103, 84, () => RunApp(app)), app);
     }
 
     Button GroupTile(int idx)
@@ -362,6 +365,11 @@ partial class Menu : Window
         resultRows.Clear();
         matches = null;
         CollapseCategory();
+        pinButtons.Clear();
+        pins.Clear();
+        pinBar = null;
+        pinScroll = null;
+        sortPins = null;
         tabTargets.Clear();
         categories.Clear();
         current = k;
@@ -482,6 +490,7 @@ partial class Menu : Window
         Closing += delegate
         {
             closed = true;
+            if (appMenu != null) appMenu.IsOpen = false;
         };
         Deactivated += delegate
         {

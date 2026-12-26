@@ -15,7 +15,7 @@ partial class Menu
         public Point Start;
         public Item App;
         public int Category;
-        public bool Active, FromSearch;
+        public bool Active, FromSearch, FromBar;
         public GridMove Move;
     }
 
@@ -52,7 +52,7 @@ partial class Menu
     {
         CancelOpen();
         gesture = new Gesture { Source = source, App = app, Category = category,
-            Start = position, FromSearch = Searching };
+            Start = position, FromSearch = Searching, FromBar = pinButtons.Contains(source) };
     }
 
     bool PassedThreshold(Point p)
@@ -116,7 +116,7 @@ partial class Menu
         {
             if (gesture == null || !gesture.Active) return;
             var point = Mouse.GetPosition(pad);
-            if (ScrollEdge(mainScroll, point) || ScrollEdge(flyScroll, point))
+            if (ScrollPins(point) || (!gesture.FromBar && (ScrollEdge(mainScroll, point) || ScrollEdge(flyScroll, point))))
             {
                 pad.UpdateLayout();
                 ShowTarget(point);
@@ -184,8 +184,9 @@ partial class Menu
         string color = "#96CFFF";
         Rect target = Rect.Empty;
         int direction = 0;
+        bool favoriteTarget = TargetFavorites(p, ref target, ref direction, ref color, ref label);
         var destinations = Overview ? categories : tabTargets;
-        if (!Overview || (mainScroll != null && BoundsOf(mainScroll).Contains(p)))
+        if (!favoriteTarget && (!Overview || (mainScroll != null && BoundsOf(mainScroll).Contains(p))))
         {
             for (int i = 0; i < destinations.Count; i++)
             {
@@ -216,7 +217,7 @@ partial class Menu
         // Moving onto an app places the source in its slot, shifting its neighbors.
         int open = Overview ? shown : current;
         var viewer = Overview ? flyScroll : mainScroll;
-        if (g.Move == null && g.App != null && open >= 0 && viewer != null && BoundsOf(viewer).Contains(p))
+        if (!favoriteTarget && g.Move == null && g.App != null && open >= 0 && viewer != null && BoundsOf(viewer).Contains(p))
         {
             var buttons = Overview ? shortcuts : tiles;
             for (int i = 0; i < buttons.Count; i++)
@@ -253,17 +254,23 @@ partial class Menu
             }
         }
         Cursor = g.Move == null ? Cursors.No : Cursors.SizeAll;
-        dragLabel.Text = label;
+        if (dragLabel.Text != label)
+        {
+            dragLabel.Text = label;
+            // Measure the new caption before choosing which side of the cursor fits.
+            badge.Child.InvalidateMeasure();
+            badge.InvalidateMeasure();
+        }
         badge.BorderBrush = Tint(color);
         badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double w = badge.DesiredSize.Width, h = badge.DesiredSize.Height;
         double x = p.X + 15 + w <= pad.ActualWidth ? p.X + 15 : p.X - w - 15;
-        Place(badge, Math.Max(0, x), Math.Max(0, Math.Min(p.Y - h - 10, pad.ActualHeight - h)));
+        Place(badge, Math.Max(0, Math.Min(pad.ActualWidth - w, x)), Math.Max(0, Math.Min(p.Y - h - 10, pad.ActualHeight - h)));
     }
 
     void FlushScan()
     {
-        if (deferredScan == null || gesture != null || closed) return;
+        if (deferredScan == null || gesture != null || appMenu != null || closed) return;
         var latest = deferredScan;
         deferredScan = null;
         if (latest.Revision > book.Revision) Rebind(latest);
@@ -291,23 +298,29 @@ partial class Menu
         if (IsMouseCaptured) ReleaseMouseCapture();
         else if (Mouse.Captured == g.Source) g.Source.ReleaseMouseCapture();
         leftAt = -1;
-        if (drop && g.Active && g.Move != null && !closed) ApplyDrop(g.Move, false);
+        if (drop && g.Active && g.Move != null && !closed) ApplyDrop(g.Move, false, g.FromSearch);
         FlushScan();
     }
 
-    void ApplyDrop(GridMove move, bool undo)
+    void ApplyDrop(GridMove move, bool undo, bool fromSearch = false)
     {
         if (move == null || CommitDrop == null) return;
         GridMove.Result result;
         try { result = CommitDrop(move); }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Could not save this move");
+            MessageBox.Show(this, ex.Message, "Could not save this change");
             return;
         }
         if (result == null) return;
         book = result.Model;
         undoDrop = undo ? null : result.Undo;
+        if (move.ChangesFavorites)
+        {
+            if (fromSearch && search != null) search.Clear();
+            RefreshFavorites(move);
+            return;
+        }
         int reveal = book.Groups.FindIndex(group => group.Id == move.RevealGroup);
         bool showApps = shown >= 0 || move.File != null;
         ReadApps();
@@ -330,7 +343,7 @@ partial class Menu
 
     Button UndoButton()
     {
-        var b = Clicker("Undo move (Ctrl+Z)", Symbol("\uE7A7", 15), 29, 30, () => ApplyDrop(undoDrop, true));
+        var b = Clicker("Undo last change (Ctrl+Z)", Symbol("\uE7A7", 15), 29, 30, () => ApplyDrop(undoDrop, true));
         b.Margin = new Thickness(0, 0, 5, 0);
         return b;
     }

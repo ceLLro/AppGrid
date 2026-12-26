@@ -151,17 +151,6 @@ sealed class Host
             if (result != null) book = result.Model;
             return result;
         };
-        next.FavoriteChanged = item =>
-        {
-            item.Favorite = !item.Favorite;
-            try { book.Save(); return true; }
-            catch (Exception error)
-            {
-                item.Favorite = !item.Favorite;
-                MessageBox.Show(error.Message, "Could not save favorite");
-                return false;
-            }
-        };
         next.Closed += delegate
         {
             if (menu == next)
@@ -229,9 +218,9 @@ sealed class Host
         worker.Start();
     }
 
-    void ShowOptions(string group)
+    void ShowOptions(string group, string file = null)
     {
-        editor = new Options(book.Copy(), group);
+        editor = new Options(book.Copy(), group, file);
         var win = editor;
         win.Closed += delegate
         {

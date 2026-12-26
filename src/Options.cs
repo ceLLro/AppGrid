@@ -251,7 +251,7 @@ partial class Options : Window
         status.ToolTip = message;
     }
 
-    public Options(Catalog c, string group = null)
+    public Options(Catalog c, string group = null, string file = null)
     {
         Model = c;
         Title = "App Grid options";
@@ -324,9 +324,16 @@ partial class Options : Window
         exit.Background = Brushes.Transparent;
         status.Width = 410;
         root.Children.Add(Gap(Pair(Line(exit, Gap(status, 12)), actions, 38), 28, 24, 28));
+        if (file != null)
+        {
+            selection = c.Apps.FirstOrDefault(a => a.File.Equals(file, StringComparison.OrdinalIgnoreCase));
+            if (selection != null) group = selection.Group;
+        }
         chosen = group ?? c.Groups[0].Id;
         filter = group ?? "";
         Page(group == null ? 0 : 1);
+        if (selection != null && file != null)
+            Loaded += delegate { if (displayName != null) { displayName.Focus(); displayName.SelectAll(); } };
         PreviewKeyDown += delegate (object s, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)

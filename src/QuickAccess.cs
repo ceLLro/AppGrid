@@ -51,7 +51,7 @@ partial class Menu
     List<Item> found = new List<Item>();
     int highlight;
     bool Searching { get { return Overview && search != null && !string.IsNullOrWhiteSpace(search.Text); } }
-    public Func<Item, bool> FavoriteChanged;
+
 
     FrameworkElement SearchBox()
     {
@@ -97,51 +97,9 @@ partial class Menu
     double BrowseArea(StackPanel body, ScrollViewer grid)
     {
         browser = new Grid();
-        double extra = 0;
+        const double extra = 47;
         var normal = new StackPanel();
-        var stars = Contents.SelectMany(a => a).Where(a => a.Favorite).ToList();
-        if (stars.Count > 0)
-        {
-            var strip = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var a in stars)
-            {
-                var app = a;
-                var b = Clicker(app.Name, Art.Picture(app.Icon, 25), 42, 38, () => RunApp(app));
-                strip.Children.Add(WithFavorite(b, app));
-            }
-            var scroll = new ScrollViewer
-            {
-                Content = strip, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false
-            };
-            scroll.PreviewMouseWheel += delegate(object s, MouseWheelEventArgs e)
-            {
-                scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - Math.Sign(e.Delta) * 84);
-                e.Handled = true;
-            };
-            var bar = new DockPanel();
-            var badge = Symbol("\uE735", 15);
-            badge.Foreground = Tint("#FFD37D");
-            badge.Margin = new Thickness(13, 0, 8, 0);
-            badge.ToolTip = "Favorites";
-            bar.Children.Add(badge);
-            if (stars.Count > 9)
-            {
-                var next = Clicker("More favorites", Symbol("\uE76C", 11), 24, 32, () => scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset + 294));
-                var prev = Clicker("Previous favorites", Symbol("\uE76B", 11), 24, 32, () => scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - 294));
-                DockPanel.SetDock(next, Dock.Right);
-                DockPanel.SetDock(prev, Dock.Right);
-                bar.Children.Add(next);
-                bar.Children.Add(prev);
-            }
-            bar.Children.Add(scroll);
-            normal.Children.Add(new Border
-            {
-                Background = Tint("#30000000"), Margin = new Thickness(15, 0, 15, 7),
-                CornerRadius = new CornerRadius(9), Child = bar, Height = 40
-            });
-            extra = 47;
-        }
+        normal.Children.Add(FavoritesBar());
         normal.Children.Add(grid);
         matches = new ScrollViewer
         {
@@ -156,23 +114,10 @@ partial class Menu
         return extra;
     }
 
-    Button WithFavorite(Button button, Item app)
-    {
-        Draggable(button, app);
-        button.ToolTip = app.Name + Environment.NewLine + "Drag to move  ·  " +
-            (app.Favorite ? "Right-click to unpin" : "Right-click to favorite");
-        button.PreviewMouseRightButtonUp += delegate(object sender, MouseButtonEventArgs e)
-        {
-            e.Handled = true;
-            if (gesture == null) ToggleFavorite(app);
-        };
-        return button;
-    }
-
     void ToggleFavorite(Item item)
     {
-        if (closed || FavoriteChanged == null || !FavoriteChanged(item)) return;
-        RefreshGrid();
+        if (closed || gesture != null) return;
+        ApplyDrop(item.Favorite ? GridMove.Unpin(item) : GridMove.Pin(item), false);
     }
 
     void UpdateSearch()
@@ -212,12 +157,13 @@ partial class Menu
             cat.TextAlignment = TextAlignment.Right;
             cat.TextTrimming = TextTrimming.CharacterEllipsis;
             line.Children.Add(cat);
-            var row = WithFavorite(Clicker(app.Name, line, 354, 46, () => RunApp(app)), app);
+            var row = AppButton(Clicker(app.Name, line, 354, 46, () => RunApp(app)), app);
             row.Focusable = false;
-            row.MouseMove += delegate { SelectMatch(n, false); };
+            row.MouseMove += delegate { if (appMenu == null) SelectMatch(n, false); };
             var star = Symbol(app.Favorite ? "\uE735" : "\uE734", 15);
             star.Foreground = Tint(app.Favorite ? "#FFD37D" : "#B9C2D3");
             var toggle = Clicker(app.Favorite ? "Unpin favorite" : "Add to favorites", star, 34, 36, () => ToggleFavorite(app));
+            AttachAppMenu(toggle, app);
             toggle.Focusable = false;
             var result = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             result.Children.Add(row);

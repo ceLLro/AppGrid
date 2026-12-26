@@ -85,7 +85,7 @@ partial class Menu
         search.Text = "games";
         SelectMatch(1, false);
         Checks.Require(highlight == 1 && found.Count > 1, "keyboard navigation");
-        FavoriteChanged = item => { item.Favorite = !item.Favorite; return true; };
+        CommitDrop = move => move.Commit(book);
         ToggleFavorite(found[1]);
         Checks.Require(Searching && search.Text == "games", "favoriting lost the current query");
     }

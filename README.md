@@ -4,21 +4,41 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 
 [Download the Windows x64 installer](https://github.com/ceLLro/AppGrid/raw/refs/heads/main/downloads/AppGrid-Setup-x64.exe) · [MIT license](LICENSE) · [Report an issue](https://github.com/ceLLro/AppGrid/issues)
 
-## New in 1.2
+## New in 1.3
+
+**Right-click an app** in any category, search result or the favorites bar to see its actions. The menu shows the app name and category. You can also press **Shift+F10** or the **Menu** key on a focused app or selected search result.
+
+- **Open** the app, copy its path or launch address, or show a file in Explorer. Executables and Windows shortcuts also offer **Run as administrator**.
+- **Add to favorites** or **Remove from favorites** changes the bar. Opening the menu alone leaves favorites unchanged.
+- **Move to category** lists your categories and marks the current one. **Arrange** moves an app earlier or later, sorts its category A–Z, or changes its position in favorites.
+- **Rename or edit app** opens Options with the app selected. **Hide from grid** keeps the shortcut on disk. Use Undo or restore it later from **Options → Apps → Hidden apps**.
+
+### Favorites bar
+
+The bar keeps its own order, independent of categories.
+
+- **Pin an app.** Drag it from a category or search result onto the star bar. The gold line shows where it will go.
+- **Rearrange favorites.** Drag one icon onto another position. Hold near either end to scroll a long bar.
+- **Unpin an app.** Drag it out of the bar and release. It stays in its original category, even if you drop it on a different category.
+- **Sort favorites.** Click **A–Z** on the bar to keep favorites alphabetized by display name, including new pins. Click it again to restore your custom order. Dragging a favorite to a new position switches back to manual ordering.
+
+Press **Esc** during a drag to cancel. The undo arrow and **Ctrl+Z** reverse the most recent change while the grid stays open.
+
+## Organize your apps
 
 Organize the launcher directly with the left mouse button.
 
-- **Move an app.** Hover over a category, then drag an app from the panel above the grid onto a different category. You can also drag from favorites or search results. The category grid appears as soon as you start dragging a result.
+- **Move an app.** Hover over a category, then drag an app from the panel above the grid onto a different category. You can also drag from search results. The category grid appears as soon as you start dragging a result.
 - **Rearrange categories.** Drag a category onto the position you want. The other tiles shift to make room. A highlight and insertion line show the destination.
 - **Reorder apps.** Drag a shortcut onto another shortcut in the same open panel. Hold near the top or bottom edge to scroll longer lists.
-- **Cancel or undo.** Press Esc or release outside a target to cancel. A successful drop saves immediately. Click the undo arrow beside Options or press Ctrl+Z to reverse the last move while the menu stays open.
+- **Save automatically.** Each successful drop saves immediately.
 
 Moves update the App Grid layout only. Original files and Windows shortcuts stay where they are.
 
 ## More features
 
 - **Type to search.** Find apps by their display name, original name, initials or category. Try `vsc` for Visual Studio Code. Use the arrow keys to select a result and Enter to open it. Esc clears the search first.
-- **Keep favorites in reach.** Right-click a shortcut to add or remove it from the favorites strip. Use the star in a search result or press Ctrl+D on the selected result. These changes save immediately.
+- **Quick favorites.** Click the star in a search result or press Ctrl+D on the selected result. These changes save immediately.
 - **Discover installed Steam games.** App Grid reads local Steam libraries, including secondary drives, and matches existing links by game ID. Games launch through Steam. No Steam account connection is required.
 - **Repair missing links.** Filter the Apps list by Missing apps and select Locate app. The replacement keeps your custom title, category and favorite setting.
 
@@ -38,11 +58,12 @@ Moves update the App Grid layout only. Original files and Windows shortcuts stay
 | Set Ctrl+Space or another combination | **General → Set shortcut**. Press the keys and select **Save**. |
 | Create a category | **Options → Categories → New category**. Set its name, color and optional keywords. |
 | Add one or several apps | Click **+** above an open category, then **Add app**. You can also drop files onto the app list. |
-| Change an app's name or category | **Options → Apps**. Search, select the app and edit its details. |
+| Change an app's name or category | Right-click the app and choose **Rename or edit app** or **Move to category**. |
 | Reorder an app or category | Drag it to a new position, or use the up and down arrows in Options. |
-| Alphabetize one category | Select it in **Categories** and choose **Sort apps A–Z**. |
+| Alphabetize one category | Right-click an app inside it and choose **Arrange → Sort category A–Z**. |
 | Edit a category's apps directly | Right-click the category in the launcher. |
 | Keep a favorite | Use the star in **Apps** and choose **Save changes**. |
+| Manage favorites in Options | In **Apps**, select the **Favorites** filter. Use the arrows for manual order or the **A–Z** toggle, then save. |
 | Put an app back | Choose **Hidden apps** or **Available apps** from the filter and add it to the grid. |
 | Check for installations now | **Options → General → Scan now**, then **Save changes**. |
 
@@ -89,7 +110,9 @@ For a custom compiler location, pass `-Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'
 
 - `src/App.cs`, `LaunchSignal.cs` and `Art.cs` manage the reusable process, activation and icon cache.
 - `Launcher.cs`, `QuickAccess.cs` and `Categories.cs` render the grid, search results, favorites and flyouts.
+- `AppMenu.cs` and `AppMenu.xaml` define the right-click menu and its actions.
 - `GridDrag.cs` and `GridMove.cs` handle dragging, placement and undo.
+- `Favorites.cs` and `FavoritesBar.cs` manage pin order, alphabetical sorting and the favorites bar.
 - `Options.cs` and `Organizer.cs` implement the editor.
 - `Catalog.cs`, `Discovery.cs` and `Steam.cs` handle persistence, migration, local library scanning and classification.
 - `GridShortcut.cs` implements the optional shortcut helper.
