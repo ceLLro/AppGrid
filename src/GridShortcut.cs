@@ -18,7 +18,7 @@ using Forms = System.Windows.Forms;
 static class Gaming
 {
     [DllImport("user32.dll")]
-    static extern IntPtr GetForegroundWindow();
+    internal static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassName(IntPtr w, StringBuilder text, int n);
     [DllImport("user32.dll")]
@@ -233,9 +233,12 @@ sealed class GridKey : IDisposable
     readonly DispatcherTimer timer = new DispatcherTimer();
     readonly WinEvent changed;
     readonly IntPtr hook;
+    readonly WindowsKey windows;
+    Action recordWindows;
     readonly EventWaitHandle edit, stop, active, paused, conflict;
     bool registered, enabled, editing, closing;
     uint mod = 2, vk = 32;
+    bool WindowsOnly { get { return mod == 0 && vk == WindowsTap.Left; } }
     Window config;
     readonly string target = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App Grid.exe");
     static EventWaitHandle Event(string name)
@@ -246,6 +249,14 @@ sealed class GridKey : IDisposable
     public GridKey(bool start)
     {
         enabled = start;
+        windows = new WindowsKey(delegate
+        {
+            if (editing)
+            {
+                if (config != null && config.IsActive && recordWindows != null) recordWindows();
+            }
+            else if (WindowsOnly) OpenGrid();
+        });
         sink = new HwndSource(new HwndSourceParameters("App Grid shortcut events") { ParentWindow = new IntPtr(-3), WindowStyle = 0, Width = 0, Height = 0 });
         sink.AddHook(Messages);
         edit = Event("Settings");
@@ -263,7 +274,7 @@ sealed class GridKey : IDisposable
             if (!closing)
                 Refresh();
         };
-        // Observe focus changes so games regain their key combination immediately. No keyboard hook.
+        // Release both kinds of shortcut as soon as a game takes focus.
         hook = SetWinEventHook(3, 3, IntPtr.Zero, changed, 0, 0, 0);
         timer.Interval = TimeSpan.FromMilliseconds(350);
         timer.Tick += delegate
@@ -291,7 +302,8 @@ sealed class GridKey : IDisposable
 
     void Release()
     {
-        if (registered)
+        windows.Stop();
+        if (registered && !WindowsOnly)
             UnregisterHotKey(sink.Handle, Id);
         registered = false;
         active.Reset();
@@ -299,14 +311,15 @@ sealed class GridKey : IDisposable
 
     void Refresh()
     {
-        if (closing)
+        if (closing || editing)
             return;
-        if (editing || !enabled)
+        if (!enabled)
         {
             Release();
             return;
         }
 
+        var foreground = Gaming.GetForegroundWindow();
         if (Gaming.Block())
         {
             if (registered)
@@ -317,16 +330,20 @@ sealed class GridKey : IDisposable
         }
 
         paused.Reset();
-        if (!registered)
+        if (!registered || WindowsOnly)
         {
-            registered = RegisterHotKey(sink.Handle, Id, mod | 0x4000, vk);
+            registered = WindowsOnly ? windows.Listen(foreground) :
+                RegisterHotKey(sink.Handle, Id, mod | 0x4000, vk);
             if (registered)
             {
                 active.Set();
                 conflict.Reset();
             }
             else
+            {
+                active.Reset();
                 conflict.Set();
+            }
         }
     }
 
@@ -335,31 +352,35 @@ sealed class GridKey : IDisposable
         if (msg == 0x312 && wp.ToInt32() == Id)
         {
             handled = true;
-            if (!registered || editing || !enabled || closing)
-                return IntPtr.Zero;
-            if (Gaming.Block(true))
-            {
-                Release();
-                paused.Set();
-                return IntPtr.Zero;
-            }
+            if (!WindowsOnly) OpenGrid();
+        }
+        return IntPtr.Zero;
+    }
 
-            try
-            {
-                if (!LaunchSignal.Send(0) && File.Exists(target))
-                {
-                    using (var p = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(target) }))
-                    {
-                    }
-                }
-            }
-            catch
-            {
-                MessageBox.Show("Could not open App Grid.", Label);
-            }
+    void OpenGrid()
+    {
+        if (!registered || editing || !enabled || closing)
+            return;
+        if (Gaming.Block(true))
+        {
+            Release();
+            paused.Set();
+            return;
         }
 
-        return IntPtr.Zero;
+        try
+        {
+            if (!LaunchSignal.Send(0) && File.Exists(target))
+            {
+                using (var p = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(target) }))
+                {
+                }
+            }
+        }
+        catch
+        {
+            MessageBox.Show("Could not open App Grid.", Label);
+        }
     }
 
     public void Dispose()
@@ -383,8 +404,10 @@ sealed class GridKey : IDisposable
             evt.Dispose();
     }
 
-    static string KeyText(uint m, uint k)
+    internal static string KeyText(uint m, uint k)
     {
+        if (m == 0 && (k == WindowsTap.Left || k == WindowsTap.Right))
+            return "Windows key";
         string name = KeyInterop.KeyFromVirtualKey((int)k).ToString();
         if (name.Length == 2 && name.StartsWith("D") && char.IsDigit(name[1]))
             name = name.Substring(1);
@@ -463,14 +486,35 @@ sealed class GridKey : IDisposable
         var title = Text("Open App Grid", 20, "#FFFFFF");
         title.FontWeight = FontWeights.SemiBold;
         stack.Children.Add(title);
-        stack.Children.Add(Text("Press a combination with Ctrl or Alt, then select Save. You can also use Shift.", 13, "#DEDFE7"));
+        stack.Children.Add(Text("Tap either Windows key or press a shortcut with Ctrl or Alt, then select Save.", 13, "#DEDFE7"));
         var entry = Text(KeyText(mod, vk), 18, "#C5E7FF");
         entry.Margin = new Thickness(12);
         entry.TextAlignment = TextAlignment.Center;
-        stack.Children.Add(new Border { Child = entry, Background = ColorBrush("#19191F"), CornerRadius = new CornerRadius(7), BorderBrush = ColorBrush("#71BEEA"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 13) });
-        var status = Text("Paused in detected games and full-screen apps. This shortcut lasts until you sign out or turn it off.", 13, "#D0CFDC");
-        status.MinHeight = 42;
+        var useWindows = Button("Use Windows key", false);
+        useWindows.Width = 138;
+        useWindows.Margin = new Thickness(10, 0, 0, 0);
+        var shortcuts = new DockPanel { Margin = new Thickness(0, 0, 0, 13) };
+        DockPanel.SetDock(useWindows, Dock.Right);
+        shortcuts.Children.Add(useWindows);
+        shortcuts.Children.Add(new Border { Child = entry, Background = ColorBrush("#19191F"), CornerRadius = new CornerRadius(7), BorderBrush = ColorBrush("#71BEEA"), BorderThickness = new Thickness(1) });
+        stack.Children.Add(shortcuts);
+        const string winHint = "Tapping Win opens App Grid instead of Start. Win+E and other shortcuts still work. Ctrl+Esc opens Start.";
+        const string normalHint = "You can include Shift with Ctrl or Alt.";
+        var status = Text(WindowsOnly ? winHint : normalHint, 13, "#C5E7FF");
+        status.MinHeight = 38;
         stack.Children.Add(status);
+        stack.Children.Add(Text("Paused in detected games and full-screen apps. This shortcut lasts until you sign out or turn it off.", 13, "#D0CFDC"));
+        recordWindows = delegate
+        {
+            draftMod = 0;
+            draftKey = WindowsTap.Left;
+            entry.Text = KeyText(draftMod, draftKey);
+            status.Text = winHint;
+        };
+        useWindows.Click += delegate { recordWindows(); };
+        // While recording, a Win tap only updates the draft in this dialog.
+        config.Activated += delegate { windows.Listen(new WindowInteropHelper(config).Handle); };
+        config.Deactivated += delegate { windows.Stop(); };
         var row = new StackPanel
         {
             Orientation = Orientation.Horizontal
@@ -494,7 +538,7 @@ sealed class GridKey : IDisposable
                 return;
             }
 
-            if ((Keyboard.Modifiers & ModifierKeys.Windows) != 0)
+            if (key == Key.LWin || key == Key.RWin || (Keyboard.Modifiers & ModifierKeys.Windows) != 0)
                 return;
             var m = (uint)Keyboard.Modifiers;
             if ((m & 3) == 0 || key == Key.LeftCtrl || key == Key.RightCtrl || key == Key.LeftAlt || key == Key.RightAlt || key == Key.LeftShift || key == Key.RightShift)
@@ -512,17 +556,24 @@ sealed class GridKey : IDisposable
             draftMod = m;
             draftKey = (uint)code;
             entry.Text = KeyText(draftMod, draftKey);
-            status.Text = "This shortcut will pause in detected games and full-screen apps.";
+            status.Text = normalHint;
         };
         save.Click += delegate
         {
-            if (!RegisterHotKey(sink.Handle, Id, draftMod | 0x4000, draftKey))
+            if (draftMod == 0)
+            {
+                if (!windows.Listen(new WindowInteropHelper(config).Handle))
+                {
+                    status.Text = "Windows key mapping is unavailable. Try a Ctrl or Alt shortcut.";
+                    return;
+                }
+            }
+            else if (!RegisterHotKey(sink.Handle, Id, draftMod | 0x4000, draftKey))
             {
                 status.Text = "Windows could not register that combination. Choose another.";
                 return;
             }
-
-            UnregisterHotKey(sink.Handle, Id);
+            else UnregisterHotKey(sink.Handle, Id);
             mod = draftMod;
             vk = draftKey;
             enabled = true;
@@ -540,6 +591,8 @@ sealed class GridKey : IDisposable
         };
         config.Closed += delegate
         {
+            windows.Stop();
+            recordWindows = null;
             config = null;
             editing = false;
             if (!enabled && !saved)

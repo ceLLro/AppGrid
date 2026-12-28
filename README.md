@@ -4,7 +4,17 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 
 [Download the Windows x64 installer](https://github.com/ceLLro/AppGrid/raw/refs/heads/main/downloads/AppGrid-Setup-x64.exe) · [MIT license](LICENSE) · [Report an issue](https://github.com/ceLLro/AppGrid/issues)
 
-## New in 1.3
+## New in 1.4
+
+Open **Options → General → Set shortcut**. Tap either Windows key or click **Use Windows key**, select **Save**, then close Options.
+
+- Tap **Win** to open App Grid with search ready. The grid opens when you release the key.
+- Use combinations such as **Win+E** normally. **Ctrl+Esc** still opens Start.
+- The mapping pauses in detected games and full-screen apps. Select **Turn off** in the shortcut dialog to restore the usual Windows key behavior. The mapping also ends at sign-out.
+
+![Shortcut dialog with Windows key selected](docs/windows-key.png)
+
+## App actions
 
 **Right-click an app** in any category, search result or the favorites bar to see its actions. The menu shows the app name and category. You can also press **Shift+F10** or the **Menu** key on a focused app or selected search result.
 
@@ -55,6 +65,7 @@ Moves update the App Grid layout only. Original files and Windows shortcuts stay
 | To do this | Where to go |
 | --- | --- |
 | Change hover speed, close delay, size or app counts | **Options → General** |
+| Launch with a Windows key tap | **General → Set shortcut → Use Windows key → Save** |
 | Set Ctrl+Space or another combination | **General → Set shortcut**. Press the keys and select **Save**. |
 | Create a category | **Options → Categories → New category**. Set its name, color and optional keywords. |
 | Add one or several apps | Click **+** above an open category, then **Add app**. You can also drop files onto the app list. |
@@ -77,7 +88,9 @@ App Grid reads Start menu shortcuts, desktop shortcuts, local Steam manifests, g
 
 The eight starting categories can be renamed, recolored and reordered. Removing a custom category returns its apps to Programs. Hiding an app only changes the launcher. App Grid does not uninstall programs or rearrange the Windows Start menu.
 
-The shortcut helper uses Windows hotkey registration. It releases the combination during detected games, full-screen apps and some Windows busy states. Game detection uses local Games entries, common processes and window classes. Some windowed games may be missed. The shortcut is optional.
+The optional shortcut helper registers Ctrl and Alt combinations with Windows. While the shortcut dialog is active or the Windows key mapping is enabled, it uses a local keyboard hook to tell a Windows key tap from a combination. It tracks which Windows key is held and whether another key was used. It never logs or transmits keystrokes.
+
+The helper releases the shortcut in detected games, full-screen apps and some Windows busy states. Game detection uses local Games entries, common processes and window classes. Some windowed games may be missed. When Windows blocks remapping in a higher-privilege app, the original key passes through.
 
 **Keep App Grid ready** retains the launcher and icon cache in memory between opens. Turn it off to exit after the menu closes, or use **Quit App Grid** to exit both the launcher and shortcut helper.
 
@@ -115,7 +128,7 @@ For a custom compiler location, pass `-Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'
 - `Favorites.cs` and `FavoritesBar.cs` manage pin order, alphabetical sorting and the favorites bar.
 - `Options.cs` and `Organizer.cs` implement the editor.
 - `Catalog.cs`, `Discovery.cs` and `Steam.cs` handle persistence, migration, local library scanning and classification.
-- `GridShortcut.cs` implements the optional shortcut helper.
+- `GridShortcut.cs` and `WindowsKey.cs` implement the session shortcut helper and Windows key tap detection.
 - `tests/` contains local checks. `installer/AppGrid.iss` defines the per-user installer.
 
 Contributions are welcome. Run the tests and use sample data for screenshots or reports. The source and project icon are available under the [MIT license](LICENSE).

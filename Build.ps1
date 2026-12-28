@@ -12,9 +12,10 @@ try {
     [void][IO.Directory]::CreateDirectory("$PSScriptRoot\work")
     $sources=@('src\LaunchSignal.cs','src\App.cs','src\Art.cs','src\Catalog.cs','src\Discovery.cs','src\Steam.cs','src\QuickAccess.cs','src\Favorites.cs','src\FavoritesBar.cs','src\GridDrag.cs','src\GridMove.cs','src\Icons.cs','src\Launcher.cs','src\Categories.cs','src\Options.cs','src\Organizer.cs','src\AppMenu.cs','/resource:src\AppMenu.xaml,AppMenu.xaml')
     Build-LauncherBinary 'App Grid.exe' 'Popup' $sources
-    Build-LauncherBinary 'Grid Shortcut.exe' 'GridKey' @('src\LaunchSignal.cs','src\GridShortcut.cs')
+    $shortcuts=@('src\GridShortcut.cs','src\WindowsKey.cs')
+    Build-LauncherBinary 'Grid Shortcut.exe' 'GridKey' (@('src\LaunchSignal.cs')+$shortcuts)
     if($Test){
-        $testSources=$sources+@('src\GridShortcut.cs','tests\AppChecks.cs','tests\QualityChecks.cs','tests\DragChecks.cs','tests\FavoriteChecks.cs','tests\AppMenuChecks.cs')
+        $testSources=$sources+$shortcuts+@('tests\AppChecks.cs','tests\QualityChecks.cs','tests\DragChecks.cs','tests\FavoriteChecks.cs','tests\AppMenuChecks.cs','tests\ShortcutChecks.cs')
         Build-LauncherBinary 'work\Checks.exe' 'Checks' $testSources 'exe'
         & "$PSScriptRoot\work\Checks.exe"
         if($LASTEXITCODE -ne 0){throw 'App Grid checks failed'}

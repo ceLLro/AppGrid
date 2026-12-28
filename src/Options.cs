@@ -386,7 +386,7 @@ partial class Options : Window
         var leftCard = Card(left, 18);
         leftCard.Width = 399;
         leftCard.Height = 420;
-        var shortcut = Card(Column(Heading("\uE765", "Keyboard shortcut"), Pair(Blurb("Open App Grid", "Pauses in games and full-screen apps."), ActionButton("Set shortcut", 107, Shortcut), 47), Gap(Label("The shortcut lasts for this Windows session.", 12, Muted), 0, 5)), 16);
+        var shortcut = Card(Column(Heading("\uE765", "Keyboard shortcut"), Pair(Blurb("Open App Grid", "Use Win or a Ctrl / Alt shortcut."), ActionButton("Set shortcut", 107, Shortcut), 47), Gap(Label("Session only. Pauses in games and full-screen apps.", 12, Muted), 0, 5)), 16);
         shortcut.Height = 137;
         var scan = Card(Column(Heading("\uE8B7", "App discovery"), Pair(Blurb("Automatically add new apps", "Check Start, desktop, Store apps and installed Steam games."), Switch(Model.Auto, "Auto-discovery", x => Model.Auto = x), 63), Gap(Line(ActionButton("Scan now", 115, Rescan, "\uE72C"), Gap(ActionButton("Available apps", 149, delegate
         {

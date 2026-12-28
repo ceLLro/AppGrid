@@ -20,7 +20,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("App Grid")]
 [assembly: AssemblyDescription("A customizable Windows application launcher")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 partial class Menu : Window
 {
     Catalog book;

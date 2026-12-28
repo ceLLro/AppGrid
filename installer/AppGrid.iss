@@ -1,4 +1,4 @@
-#define AppVersion "1.3.0"
+#define AppVersion "1.4.0"
 [Setup]
 AppId={{1F6503C8-03D8-4C30-9D91-B6746998E26A}
 AppName=App Grid
