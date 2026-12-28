@@ -217,7 +217,7 @@ static class Gaming
 
 sealed class GridKey : IDisposable
 {
-    static readonly string Prefix = @"Local\" + Environment.UserName + ".AppGrid.Key.";
+    static readonly string Prefix = ShortcutBinding.Prefix;
     const int Id = 0x40b8;
     public const string Label = "App Grid shortcut";
     [DllImport("user32.dll", SetLastError = true)]
@@ -237,7 +237,7 @@ sealed class GridKey : IDisposable
     Action recordWindows;
     readonly EventWaitHandle edit, stop, active, paused, conflict;
     bool registered, enabled, editing, closing;
-    uint mod = 2, vk = 32;
+    uint mod, vk;
     bool WindowsOnly { get { return mod == 0 && vk == WindowsTap.Left; } }
     Window config;
     readonly string target = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App Grid.exe");
@@ -246,9 +246,11 @@ sealed class GridKey : IDisposable
         return new EventWaitHandle(false, EventResetMode.ManualReset, Prefix + name);
     }
 
-    public GridKey(bool start)
+    public GridKey(bool start, ShortcutBinding binding)
     {
-        enabled = start;
+        mod = binding.Modifiers;
+        vk = binding.Key;
+        enabled = start || binding.Enabled;
         windows = new WindowsKey(delegate
         {
             if (editing)
@@ -295,9 +297,8 @@ sealed class GridKey : IDisposable
             Refresh();
         };
         timer.Start();
-        Refresh();
-        if (!start)
-            Application.Current.Dispatcher.BeginInvoke(new Action(Settings));
+        if (start) Refresh();
+        else Application.Current.Dispatcher.BeginInvoke(new Action(Settings));
     }
 
     void Release()
@@ -404,16 +405,6 @@ sealed class GridKey : IDisposable
             evt.Dispose();
     }
 
-    internal static string KeyText(uint m, uint k)
-    {
-        if (m == 0 && (k == WindowsTap.Left || k == WindowsTap.Right))
-            return "Windows key";
-        string name = KeyInterop.KeyFromVirtualKey((int)k).ToString();
-        if (name.Length == 2 && name.StartsWith("D") && char.IsDigit(name[1]))
-            name = name.Substring(1);
-        return ((m & 2) != 0 ? "Ctrl + " : "") + ((m & 1) != 0 ? "Alt + " : "") + ((m & 4) != 0 ? "Shift + " : "") + name;
-    }
-
     static Brush ColorBrush(string name)
     {
         return (Brush)new BrushConverter().ConvertFromString(name);
@@ -464,7 +455,6 @@ sealed class GridKey : IDisposable
         }
 
         uint draftMod = mod, draftKey = vk;
-        bool saved = false;
         editing = true;
         Release();
         config = new Window
@@ -487,7 +477,7 @@ sealed class GridKey : IDisposable
         title.FontWeight = FontWeights.SemiBold;
         stack.Children.Add(title);
         stack.Children.Add(Text("Tap either Windows key or press a shortcut with Ctrl or Alt, then select Save.", 13, "#DEDFE7"));
-        var entry = Text(KeyText(mod, vk), 18, "#C5E7FF");
+        var entry = Text(ShortcutBinding.KeyText(mod, vk), 18, "#C5E7FF");
         entry.Margin = new Thickness(12);
         entry.TextAlignment = TextAlignment.Center;
         var useWindows = Button("Use Windows key", false);
@@ -503,12 +493,12 @@ sealed class GridKey : IDisposable
         var status = Text(WindowsOnly ? winHint : normalHint, 13, "#C5E7FF");
         status.MinHeight = 38;
         stack.Children.Add(status);
-        stack.Children.Add(Text("Paused in detected games and full-screen apps. This shortcut lasts until you sign out or turn it off.", 13, "#D0CFDC"));
+        stack.Children.Add(Text("App Grid remembers this shortcut and pauses it in games and full-screen apps. Enable Start with Windows in General to use it at sign-in.", 13, "#D0CFDC"));
         recordWindows = delegate
         {
             draftMod = 0;
             draftKey = WindowsTap.Left;
-            entry.Text = KeyText(draftMod, draftKey);
+            entry.Text = ShortcutBinding.KeyText(draftMod, draftKey);
             status.Text = winHint;
         };
         useWindows.Click += delegate { recordWindows(); };
@@ -555,7 +545,7 @@ sealed class GridKey : IDisposable
 
             draftMod = m;
             draftKey = (uint)code;
-            entry.Text = KeyText(draftMod, draftKey);
+            entry.Text = ShortcutBinding.KeyText(draftMod, draftKey);
             status.Text = normalHint;
         };
         save.Click += delegate
@@ -574,10 +564,11 @@ sealed class GridKey : IDisposable
                 return;
             }
             else UnregisterHotKey(sink.Handle, Id);
+            try { new ShortcutBinding(true, draftMod, draftKey).Save(); }
+            catch (Exception e) { status.Text = "Could not save the shortcut. " + e.Message; return; }
             mod = draftMod;
             vk = draftKey;
             enabled = true;
-            saved = true;
             config.Close();
         };
         cancel.Click += delegate
@@ -586,6 +577,8 @@ sealed class GridKey : IDisposable
         };
         off.Click += delegate
         {
+            try { new ShortcutBinding(false, mod, vk).Save(); }
+            catch (Exception e) { status.Text = "Could not turn off the shortcut. " + e.Message; return; }
             enabled = false;
             config.Close();
         };
@@ -595,7 +588,7 @@ sealed class GridKey : IDisposable
             recordWindows = null;
             config = null;
             editing = false;
-            if (!enabled && !saved)
+            if (!enabled)
             {
                 Application.Current.Shutdown();
                 return;
@@ -610,7 +603,8 @@ sealed class GridKey : IDisposable
     [STAThread]
     public static void Main(string[] args)
     {
-        bool start = args.Length == 1 && args[0] == "--enable";
+        bool restore = args.Length == 1 && args[0] == "--restore";
+        bool start = restore || (args.Length == 1 && args[0] == "--enable");
         bool stopMode = args.Length == 1 && args[0] == "--stop";
         bool first;
         using (var mutex = new Mutex(true, Prefix + "Instance", out first))
@@ -631,11 +625,13 @@ sealed class GridKey : IDisposable
             {
                 if (stopMode)
                     return;
+                var binding = ShortcutBinding.Read();
+                if (restore && !binding.Enabled) return;
                 var app = new Application
                 {
                     ShutdownMode = ShutdownMode.OnExplicitShutdown
                 };
-                using (var grid = new GridKey(start))
+                using (var grid = new GridKey(start, binding))
                     app.Run();
             }
             finally

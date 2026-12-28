@@ -20,7 +20,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("App Grid")]
 [assembly: AssemblyDescription("A customizable Windows application launcher")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 partial class Menu : Window
 {
     Catalog book;
@@ -85,7 +85,6 @@ partial class Menu : Window
     }
 
     readonly List<Button> tiles = new List<Button>();
-    readonly System.Drawing.Point pointer = Forms.Cursor.Position;
     readonly System.Drawing.Rectangle monitor;
     readonly Border panel = new Border();
     readonly Grid pad = new Grid();
@@ -438,7 +437,7 @@ partial class Menu : Window
     public Menu(Catalog model, int k)
     {
         book = model;
-        monitor = Forms.Screen.FromPoint(pointer).WorkingArea;
+        monitor = Forms.Screen.PrimaryScreen.WorkingArea;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;

@@ -398,12 +398,19 @@ partial class Menu
 
     [DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    internal static System.Drawing.Point BottomCenter(System.Drawing.Rectangle area, int width, int height)
+    {
+        // The panel has a bottom margin for its shadow. Keep that gap above
+        // the work area edge as the category flyout expands upwards.
+        return new System.Drawing.Point(area.Left + Math.Max(0, (area.Width - width) / 2),
+            Math.Max(area.Top, area.Bottom - height));
+    }
+
     void Position()
     {
         SizePanel();
         int w = (int)Math.Ceiling(Width * zoom), h = (int)Math.Ceiling(Height * zoom);
-        int x = Math.Max(monitor.Left, Math.Min(pointer.X - w / 2, monitor.Right - w));
-        int y = Math.Max(monitor.Top, Math.Min(pointer.Y - (int)((Overview ? Height - 260 * factor : 64) * zoom), monitor.Bottom - h));
-        SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, x, y, w, h, 0x0014);
+        var anchor = BottomCenter(monitor, w, h);
+        SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, anchor.X, anchor.Y, w, h, 0x0014);
     }
 }

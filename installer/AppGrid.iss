@@ -1,4 +1,4 @@
-#define AppVersion "1.4.0"
+#define AppVersion "1.5.0"
 [Setup]
 AppId={{1F6503C8-03D8-4C30-9D91-B6746998E26A}
 AppName=App Grid
@@ -46,6 +46,19 @@ Filename: "{app}\App Grid.exe"; Description: "{cm:LaunchProgram,App Grid}"; Flag
 #endif
 
 [Code]
+#ifndef SmokeTest
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Command, RunKey: String;
+begin
+  if Step <> usUninstall then Exit;
+  RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  if RegQueryStringValue(HKCU, RunKey, 'App Grid', Command) and
+    (CompareText(Command, '"' + ExpandConstant('{app}\App Grid.exe') + '" --startup') = 0) then
+    RegDeleteValue(HKCU, RunKey, 'App Grid');
+end;
+#endif
+
 function InitializeSetup(): Boolean;
 var
   ReleaseCode: Cardinal;

@@ -24,7 +24,8 @@ static class Popup
         "Media",
         "Dev Tools",
         "Utilities",
-        "PC Tools"
+        "PC Tools",
+        SignIn.Argument
     };
     [STAThread]
     public static void Main(string[] args)
@@ -35,6 +36,7 @@ static class Popup
         {
             if (!primary)
             {
+                if (Commands[index] == SignIn.Argument) return;
                 for (int attempt = 0; attempt < 35; attempt++)
                 {
                     if (LaunchSignal.Send(index))
@@ -109,7 +111,14 @@ sealed class Host
             Name = "Launch requests"
         };
         listener.Start();
-        Open(command);
+        // Sign-in starts the host quietly. Explicit opens show the grid first.
+        if (command != SignIn.Argument) Open(command);
+        app.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
+        {
+            try { SignIn.RestoreShortcut(); }
+            catch (Exception e) { Trace.TraceWarning("Could not restore App Grid shortcut. " + e.Message); }
+            if (command == SignIn.Argument) CheckExit();
+        }));
         app.Run();
     }
 

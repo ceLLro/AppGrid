@@ -34,6 +34,9 @@ partial class Options : Window
     string filter = "", search = "", chosen = "";
     bool busy;
     Item selection;
+    readonly bool initialStartup;
+    bool startWithWindows;
+    TextBlock shortcutName;
     static SolidColorBrush Ink(string hex)
     {
         return (SolidColorBrush)Menu.Tint(hex);
@@ -254,6 +257,8 @@ partial class Options : Window
     public Options(Catalog c, string group = null, string file = null)
     {
         Model = c;
+        initialStartup = startWithWindows = SignIn.Enabled;
+        Activated += delegate { ShowShortcut(); };
         Title = "App Grid options";
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         FontSize = 13;
@@ -376,6 +381,14 @@ partial class Options : Window
             GroupsPage();
     }
 
+    void ShowShortcut()
+    {
+        if (shortcutName == null) return;
+        var binding = ShortcutBinding.Read();
+        shortcutName.Text = binding.Enabled ? ShortcutBinding.KeyText(binding.Modifiers, binding.Key) : "No shortcut set";
+        shortcutName.ToolTip = shortcutName.Text;
+    }
+
     void General()
     {
         var left = Column(Pair(Heading("\uE7C9", "Menu behavior"), ActionButton("Reset", 86, delegate
@@ -386,8 +399,13 @@ partial class Options : Window
         var leftCard = Card(left, 18);
         leftCard.Width = 399;
         leftCard.Height = 420;
-        var shortcut = Card(Column(Heading("\uE765", "Keyboard shortcut"), Pair(Blurb("Open App Grid", "Use Win or a Ctrl / Alt shortcut."), ActionButton("Set shortcut", 107, Shortcut), 47), Gap(Label("Session only. Pauses in games and full-screen apps.", 12, Muted), 0, 5)), 16);
-        shortcut.Height = 137;
+        shortcutName = Label("", 13, Blue, true);
+        ShowShortcut();
+        var shortcutText = Column(shortcutName, Gap(Label("Pauses in games and full-screen apps.", 12, Muted), 0, 3));
+        shortcutText.VerticalAlignment = VerticalAlignment.Center;
+        var shortcut = Card(Column(Heading("\uE765", "Keyboard shortcut"),
+            Pair(shortcutText, ActionButton("Set shortcut", 107, Shortcut), 44)), 15);
+        shortcut.Height = 106;
         var scan = Card(Column(Heading("\uE8B7", "App discovery"), Pair(Blurb("Automatically add new apps", "Check Start, desktop, Store apps and installed Steam games."), Switch(Model.Auto, "Auto-discovery", x => Model.Auto = x), 63), Gap(Line(ActionButton("Scan now", 115, Rescan, "\uE72C"), Gap(ActionButton("Available apps", 149, delegate
         {
             filter = "@available";
@@ -395,27 +413,23 @@ partial class Options : Window
             selection = null;
             Page(1);
         }, "\uE71D"), 9)), 0, 7)), 16);
-        scan.Height = 171;
-        var warm = Card(Pair(Blurb("Keep App Grid ready", "Cache the launcher in memory for faster opens. No Windows startup entry."), Switch(Model.Warm, "Keep ready", x => Model.Warm = x), 57), 15);
-        warm.Height = 90;
-        var right = Column(shortcut, Gap(scan, 0, 11), Gap(warm, 0, 11));
+        scan.Height = 163;
+        var startup = Card(Column(
+            Pair(Blurb("Start with Windows", "Start quietly and restore your shortcut at sign-in."),
+                Switch(startWithWindows, "Start with Windows", x => startWithWindows = x), 47),
+            Gap(Pair(Blurb("Keep App Grid ready", "Stay in memory for faster opens."),
+                Switch(Model.Warm, "Keep ready", x => Model.Warm = x), 47), 0, 3)), 15);
+        startup.Height = 129;
+        var right = Column(shortcut, Gap(scan, 0, 11), Gap(startup, 0, 11));
         right.Width = 401;
         page.Children.Add(Line(leftCard, Gap(right, 16)));
-    }
-
-    static string Helper
-    {
-        get
-        {
-            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Grid Shortcut.exe");
-        }
     }
 
     void Shortcut()
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Helper, "--settings") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(SignIn.Helper, "--settings") { UseShellExecute = true });
             Note("Shortcut changes take effect immediately.");
         }
         catch (Exception e)
@@ -428,8 +442,8 @@ partial class Options : Window
     {
         try
         {
-            if (File.Exists(Helper))
-                Process.Start(new ProcessStartInfo(Helper, "--stop") { UseShellExecute = true });
+            if (File.Exists(SignIn.Helper))
+                Process.Start(new ProcessStartInfo(SignIn.Helper, "--stop") { UseShellExecute = true });
         }
         catch
         {
@@ -460,7 +474,14 @@ partial class Options : Window
             a.Name = string.IsNullOrWhiteSpace(a.Name) ? a.Original : a.Name.Trim();
         try
         {
-            Model.Save();
+            bool changeStartup = initialStartup != startWithWindows;
+            if (changeStartup) SignIn.Set(startWithWindows);
+            try { Model.Save(); }
+            catch
+            {
+                if (changeStartup) SignIn.Set(initialStartup);
+                throw;
+            }
             Saved = true;
             Close();
         }

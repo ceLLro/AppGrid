@@ -4,13 +4,26 @@ A small, open-source Windows launcher for people who prefer a few familiar categ
 
 [Download the Windows x64 installer](https://github.com/ceLLro/AppGrid/raw/refs/heads/main/downloads/AppGrid-Setup-x64.exe) · [MIT license](LICENSE) · [Report an issue](https://github.com/ceLLro/AppGrid/issues)
 
-## New in 1.4
+## New in 1.5
+
+The grid opens at the bottom center of the primary display, just above the taskbar. Opening a category expands the panel upward without moving the grid.
+
+To make your shortcut available after a restart, open **Options → General**.
+
+1. Select **Set shortcut**, choose a Windows key tap or a Ctrl or Alt combination, then select **Save**.
+2. Switch on **Start with Windows** and select **Save changes**.
+
+App Grid starts quietly when you sign in and restores your shortcut. Startup is off by default. If you leave it off, your saved shortcut becomes active when you open App Grid manually. **Turn off** in the shortcut dialog stays in effect across restarts.
+
+If you're upgrading from 1.4, save your shortcut once in the new version. Earlier versions kept it in memory only.
+
+### Windows key
 
 Open **Options → General → Set shortcut**. Tap either Windows key or click **Use Windows key**, select **Save**, then close Options.
 
 - Tap **Win** to open App Grid with search ready. The grid opens when you release the key.
 - Use combinations such as **Win+E** normally. **Ctrl+Esc** still opens Start.
-- The mapping pauses in detected games and full-screen apps. Select **Turn off** in the shortcut dialog to restore the usual Windows key behavior. The mapping also ends at sign-out.
+- The mapping pauses in detected games and full-screen apps. Select **Turn off** in the shortcut dialog to restore the usual Windows key behavior.
 
 ![Shortcut dialog with Windows key selected](docs/windows-key.png)
 
@@ -65,6 +78,7 @@ Moves update the App Grid layout only. Original files and Windows shortcuts stay
 | To do this | Where to go |
 | --- | --- |
 | Change hover speed, close delay, size or app counts | **Options → General** |
+| Start quietly at sign-in | **General → Start with Windows → Save changes** |
 | Launch with a Windows key tap | **General → Set shortcut → Use Windows key → Save** |
 | Set Ctrl+Space or another combination | **General → Set shortcut**. Press the keys and select **Save**. |
 | Create a category | **Options → Categories → New category**. Set its name, color and optional keywords. |
@@ -78,7 +92,7 @@ Moves update the App Grid layout only. Original files and Windows shortcuts stay
 | Put an app back | Choose **Hidden apps** or **Available apps** from the filter and add it to the grid. |
 | Check for installations now | **Options → General → Scan now**, then **Save changes**. |
 
-Select **Save changes** or press **Ctrl+S** to keep your layout. Cancel discards layout edits. Shortcut changes take effect immediately and last until sign-out or **Turn off**. App Grid adds no automatic sign-in task.
+Select **Save changes** or press **Ctrl+S** to keep your layout and startup preference. Cancel discards pending edits. The shortcut dialog saves its changes independently and applies them immediately.
 
 **Ctrl+F** focuses search and **Ctrl+,** opens Options. **Backspace** or mouse Back collapses a category panel. **Esc** dismisses the launcher when the query is empty. **Ctrl+1** through **Ctrl+8** open the first eight categories. Page Up and Page Down cycle through all of them. Use the arrow keys to navigate.
 
@@ -92,7 +106,9 @@ The optional shortcut helper registers Ctrl and Alt combinations with Windows. W
 
 The helper releases the shortcut in detected games, full-screen apps and some Windows busy states. Game detection uses local Games entries, common processes and window classes. Some windowed games may be missed. When Windows blocks remapping in a higher-privilege app, the original key passes through.
 
-**Keep App Grid ready** retains the launcher and icon cache in memory between opens. Turn it off to exit after the menu closes, or use **Quit App Grid** to exit both the launcher and shortcut helper.
+**Keep App Grid ready** retains the launcher and icon cache in memory between opens. Turn it off to exit after the menu closes. With this setting off, only the shortcut helper needs to stay running after sign-in. **Quit App Grid** exits both processes and keeps your preferences for next time.
+
+The shortcut preference is stored in `HKCU\Software\ceLLro\App Grid`. Enabling startup adds a per-user **App Grid** entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` pointing to the launcher with `--startup`. Switching it off or uninstalling that copy removes its entry.
 
 The layout is stored locally in `%LOCALAPPDATA%\App Grid\Popup\Layout.xml` with a backup. Existing Start Menu Groups layouts use their previous Popup directory and keep the original shortcuts. Previously ungrouped apps are listed under **Available apps** on that first import. Uninstalling leaves the layout in place. Avoid sharing these files in public bug reports because they contain personal paths.
 
@@ -128,7 +144,8 @@ For a custom compiler location, pass `-Compiler 'C:\Tools\Inno Setup 7\ISCC.exe'
 - `Favorites.cs` and `FavoritesBar.cs` manage pin order, alphabetical sorting and the favorites bar.
 - `Options.cs` and `Organizer.cs` implement the editor.
 - `Catalog.cs`, `Discovery.cs` and `Steam.cs` handle persistence, migration, local library scanning and classification.
-- `GridShortcut.cs` and `WindowsKey.cs` implement the session shortcut helper and Windows key tap detection.
+- `GridShortcut.cs` and `WindowsKey.cs` implement the shortcut helper and Windows key tap detection.
+- `ShortcutBinding.cs` and `SignIn.cs` save the binding and manage optional startup at sign-in.
 - `tests/` contains local checks. `installer/AppGrid.iss` defines the per-user installer.
 
 Contributions are welcome. Run the tests and use sample data for screenshots or reports. The source and project icon are available under the [MIT license](LICENSE).
